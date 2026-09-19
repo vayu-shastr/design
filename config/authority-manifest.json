@@ -5,14 +5,42 @@
     "meaning": "Rev 5.3.9 E-K75 is datum zero for this workbench."
   },
   "engineering_sources": [
-    {"repo":"shyamsundhar1982/veloxis-engineering-design-manual","path":"CAD_Exports/Geometry_Review_P1A/VEDM-301_Rev_5.3.9_P1A_Geometry_Schedule.csv","role":"geometry schedule input"},
-    {"repo":"shyamsundhar1982/veloxis-engineering-design-manual","path":"Calculations/P1C-DDB-01_Rev-0.1_Development-Design-Baseline_2026-09-16.md","role":"surface/tyre/interface development basis"},
-    {"repo":"shyamsundhar1982/veloxis-engineering-design-manual","path":"Analysis/Verification/Tsai_Wu/tsai-wu-known-answer-cases.json","role":"Tsai-Wu arithmetic verification"},
-    {"repo":"shyamsundhar1982/veloxis-engineering-design-manual","path":"Calculators/CAL-CMP-001/README.md","role":"CLT calculator governance reference"},
-    {"repo":"shyamsundhar1982/veloxis-engineering-design-manual","path":"Ply_Book_Control/CURRENT_FRAME_LAMINATE_SOURCE.md","role":"current laminate engineering source identification"},
-    {"library_source":"VELOXIS_R539_EK75_ONE_CLICK_FINAL.py","role":"E-K75 candidate definition and Fusion bridge commands"}
+    {
+      "repo": "shyamsundhar1982/veloxis-engineering-design-manual",
+      "path": "Change_Logs/CL-2026-09-19-020-r539-ek75-active-development-baseline.md",
+      "role": "controlled development-baseline decision (pending VEDM PR merge)"
+    },
+    {
+      "repo": "shyamsundhar1982/veloxis-engineering-design-manual",
+      "path": "CAD_Exports/Geometry_Review_P1A/VEDM-301_Rev_5.3.9_P1A_Geometry_Schedule.csv",
+      "role": "geometry schedule input"
+    },
+    {
+      "repo": "shyamsundhar1982/veloxis-engineering-design-manual",
+      "path": "Calculations/P1C-DDB-01_Rev-0.1_Development-Design-Baseline_2026-09-16.md",
+      "role": "surface/tyre/interface development basis"
+    },
+    {
+      "repo": "shyamsundhar1982/veloxis-engineering-design-manual",
+      "path": "Analysis/Verification/Tsai_Wu/tsai-wu-known-answer-cases.json",
+      "role": "Tsai-Wu arithmetic verification"
+    },
+    {
+      "repo": "shyamsundhar1982/veloxis-engineering-design-manual",
+      "path": "Calculators/CAL-CMP-001/README.md",
+      "role": "CLT calculator governance reference"
+    },
+    {
+      "repo": "shyamsundhar1982/veloxis-engineering-design-manual",
+      "path": "Ply_Book_Control/CURRENT_FRAME_LAMINATE_SOURCE.md",
+      "role": "current laminate engineering source identification"
+    },
+    {
+      "library_source": "VELOXIS_R539_EK75_ONE_CLICK_FINAL.py",
+      "role": "E-K75 candidate definition and Fusion bridge commands"
+    }
   ],
-  "governance_note": "VEDM currently still records Rev 5.3.8 as formal controlling geometry. This workbench does not rewrite that repository history. It treats E-K75 as its active development baseline per current engineering directive.",
+  "governance_note": "Rev 5.3.9 E-K75 is the workbench active development baseline by owner engineering directive. VEDM supersession records are preserved through controlled change; this does not constitute production release.",
   "vyndi_patterns_reused": [
     "immutable configuration snapshots",
     "evidence lineage",
