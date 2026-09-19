@@ -120,15 +120,23 @@ export class StepViewer{
     return this.occt;
   }
 
-  remapToVedmAxes(geometry){
-    const p=geometry.getAttribute("position");
-    if(!p)return;
-    const rawBox=new THREE.Box3().setFromBufferAttribute(p);
-    const span=rawBox.getSize(new THREE.Vector3());
+  determineAxisMap(geometries){
+    const box=new THREE.Box3();
+    for(const g of geometries){
+      const p=g.getAttribute("position");
+      if(p)box.union(new THREE.Box3().setFromBufferAttribute(p));
+    }
+    const span=box.getSize(new THREE.Vector3());
     const spans=[span.x,span.y,span.z];
     const xIdx=spans.indexOf(Math.max(...spans));
     const yIdx=spans.indexOf(Math.min(...spans));
     const zIdx=[0,1,2].find(i=>i!==xIdx&&i!==yIdx);
+    return {xIdx,yIdx,zIdx,rawSpan:spans};
+  }
+
+  remapToVedmAxes(geometry,{xIdx,yIdx,zIdx}){
+    const p=geometry.getAttribute("position");
+    if(!p)return;
     const src=[...p.array];
     for(let i=0;i<p.count;i++){
       const v=[src[i*3],src[i*3+1],src[i*3+2]];
@@ -155,13 +163,18 @@ export class StepViewer{
     const result=occt.ReadStepFile(bytes,null);
     if(!result?.success)throw new Error("OpenCascade could not read STEP");
 
-    for(const [meshIndex,m] of (result.meshes||[]).entries()){
+    const raw=(result.meshes||[]).map((m,meshIndex)=>{
       const g=new THREE.BufferGeometry();
       const pos=m.attributes.position.array,norm=m.attributes.normal?.array,idx=m.index?.array;
       g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
       if(norm)g.setAttribute("normal",new THREE.Float32BufferAttribute(norm,3));
       if(idx)g.setIndex(idx);
-      this.remapToVedmAxes(g);
+      return {m,meshIndex,g};
+    });
+    const axisMap=this.determineAxisMap(raw.map(x=>x.g));
+
+    for(const {m,meshIndex,g} of raw){
+      this.remapToVedmAxes(g,axisMap);
       const mat=new THREE.MeshStandardMaterial({
         color:0x738291,metalness:.06,roughness:.62,side:THREE.DoubleSide,
         transparent:true,opacity:.68,vertexColors:false
@@ -177,7 +190,7 @@ export class StepViewer{
     this.referenceRoot.position.set(-min.x-wheelRadius,-(box.min.y+box.max.y)/2,-min.z);
     this.setReferenceOpacity(.68);
     this.setView("SIDE");
-    return {meshCount:this.meshes.length,axisConvention:"X fore/aft · Y transverse · Z up"};
+    return {meshCount:this.meshes.length,axisConvention:"X fore/aft · Y transverse · Z up",axisMap};
   }
 
   setReferenceOpacity(value){
