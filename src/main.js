@@ -170,8 +170,9 @@ $("stepFile").addEventListener("change",async e=>{
     const wheelRadius=derivedGeometry(inputs()).wheelRadius;
     const r=await viewer.loadStep(f,{wheelRadius});
     stepLoaded=true;
-    if(isBaselineVariant())markSolved(state,"cad",{file:f.name,meshCount:r.meshCount,axisConvention:r.axisConvention,at:new Date().toISOString()});
-    else state.cad={...state.cad,status:"STALE",evidence:{reason:"STEP loaded while controls differ from E-K75 baseline",file:f.name}};
+    const looksLikeEk75=/((r.?539)|(5.?3.?9))/i.test(f.name)&&/(e.?k75|ek75)/i.test(f.name);
+    if(isBaselineVariant()&&looksLikeEk75)markSolved(state,"cad",{file:f.name,meshCount:r.meshCount,axisConvention:r.axisConvention,at:new Date().toISOString()});
+    else state.cad={...state.cad,status:"STALE",evidence:{reason:looksLikeEk75?"STEP loaded while controls differ from E-K75 baseline":"STEP filename not identified as E-K75 Rev 5.3.9 reference",file:f.name}};
     updateVisualPreview();
     viewer.setView("SIDE");
     render();
@@ -242,8 +243,8 @@ $("bridgeRun").addEventListener("click",async()=>{
     await b.setDevelopMode();
     $("bridgeOut").textContent="Sending current E-K75 variant to local CAD bridge…";
     const r=await b.runEk75Candidate(payload);
-    $("bridgeOut").textContent=JSON.stringify(r,null,2);
-    markSolved(state,"cad",{bridge:"run_r539_ek75_candidate",payload,response:r,at:new Date().toISOString()});
+    $("bridgeOut").textContent=JSON.stringify(r,null,2)+"\n\nCAD regeneration command completed. Load the regenerated STEP into the viewer before CAD can return to SOLVED.";
+    state.cad={...state.cad,status:"STALE",evidence:{reason:"Regenerated CAD must be loaded and matched to the current controls",bridge:"run_r539_ek75_candidate",payload,response:r,at:new Date().toISOString()}};
     updateVisualPreview();
     render();
   }catch(e){
