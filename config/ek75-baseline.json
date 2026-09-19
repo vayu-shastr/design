@@ -1,0 +1,36 @@
+{
+  "configuration_id": "R539-EK75",
+  "name": "VELOXIS Rev 5.3.9 Candidate E-K75",
+  "workbench_role": "ACTIVE_BASELINE",
+  "release_status": "DEVELOPMENT_NOT_RELEASED",
+  "coordinate_system": {"x":"+fore/aft","y":"+transverse","z":"+up","units":"mm"},
+  "dt_ht_junction": {
+    "baseline_definition_mm": 8.0,
+    "ui_delta_origin_mm": 0.0,
+    "sensitivity_delta_mm": [-2.0, 2.0],
+    "rule": "UI delta 0 means the E-K75 shifted junction itself, not Rev 5.3.8."
+  },
+  "k75": {
+    "family": "DT Kamm-tail / KVF development profile",
+    "lambda": 0.75,
+    "length_mm": 62.0,
+    "thickness_mm": 17.7,
+    "parent_chord_mm": 82.6666666667,
+    "tail_mm": 9.21,
+    "section_morph": [[0.00,60.0,24.0],[0.10,64.0,19.5],[0.20,62.0,17.7],[0.75,62.0,17.7],[0.90,66.0,20.5],[1.00,73.0,28.0]],
+    "wheel_relief_mm": [[0.05,0.0],[0.15,2.0],[0.25,4.0],[0.35,2.0],[0.45,0.0]]
+  },
+  "tyre_design_envelope": {"radial_mm":344.7,"max_width_mm":39.0},
+  "clearance_gate_mm": {"minimum":7.0,"preferred":[10.0,12.0]},
+  "sizes": {
+    "XS":{"stack":520,"reach":365,"ht":85,"ha":71.0,"sa":74.5,"cs":415,"bb_drop":75,"fork_offset":54.8,"fork_ac_study":408.0,"crank":150.0,"wheelbase_reference":984.35},
+    "S":{"stack":538,"reach":376,"ht":100,"ha":71.5,"sa":74.0,"cs":415,"bb_drop":75,"fork_offset":52.4,"fork_ac_study":408.0,"crank":160.0,"wheelbase_reference":994.34},
+    "M":{"stack":555,"reach":388,"ht":120,"ha":72.0,"sa":73.7,"cs":418,"bb_drop":75,"fork_offset":50.5,"fork_ac_study":403.0,"crank":170.0,"wheelbase_reference":1008.28},
+    "L":{"stack":578,"reach":398,"ht":145,"ha":72.3,"sa":73.3,"cs":420,"bb_drop":75,"fork_offset":49.9,"fork_ac_study":"400-401","crank":172.5,"wheelbase_reference":1024.16},
+    "XL":{"stack":602,"reach":408,"ht":170,"ha":72.5,"sa":73.0,"cs":422,"bb_drop":75,"fork_offset":47.8,"fork_ac_study":400.0,"crank":175.0,"wheelbase_reference":1039.56}
+  },
+  "notes": [
+    "Fork A-C values are study values, not production freeze.",
+    "No FEA/failure result is valid unless linked to exact geometry snapshot, mesh, material card and load case."
+  ]
+}
