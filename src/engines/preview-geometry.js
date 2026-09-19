@@ -2,7 +2,7 @@ const d2r=d=>d*Math.PI/180;
 
 function positiveRoot(a,b,c){
   const d=b*b-4*a*c;
-  if(d<0) return null;
+  if(d<0)return null;
   const r1=(-b+Math.sqrt(d))/(2*a),r2=(-b-Math.sqrt(d))/(2*a);
   const roots=[r1,r2].filter(v=>Number.isFinite(v)&&v>0).sort((x,y)=>x-y);
   return roots.at(-1)??null;
@@ -27,12 +27,8 @@ export function computePreviewGeometry({size,inputs}){
   const rel={x:bb.x-rear.x,z:bb.z-rear.z};
   const b=2*(rel.x*seatDir.x+rel.z*seatDir.z);
   const c=rel.x*rel.x+rel.z*rel.z-inputs.seatstay**2;
-  const seatTubeLength=positiveRoot(1,b,c) ?? (size.seat_tube||500);
-  const seatTop={
-    x:bb.x+seatDir.x*seatTubeLength,
-    y:0,
-    z:bb.z+seatDir.z*seatTubeLength
-  };
+  const seatTubeLength=positiveRoot(1,b,c)??(size.seat_tube||500);
+  const seatTop={x:bb.x+seatDir.x*seatTubeLength,y:0,z:bb.z+seatDir.z*seatTubeLength};
 
   const junction={
     x:headBottom.x+Number(inputs.junctionDeltaX||0),
@@ -47,9 +43,22 @@ export function computePreviewGeometry({size,inputs}){
     z:bb.z+inputs.crankLength*Math.sin(crankAngle)
   };
 
+  const forkMidBase={
+    x:headBottom.x+(front.x-headBottom.x)*.56,
+    y:0,
+    z:headBottom.z+(front.z-headBottom.z)*.56
+  };
+  const offsetDelta=Number(inputs.forkOffset)-Number(size.fork_offset);
+  const normal={x:Math.sin(ha),z:-Math.cos(ha)};
+  const forkMid={
+    x:forkMidBase.x+normal.x*offsetDelta*1.4,
+    y:0,
+    z:forkMidBase.z+normal.z*offsetDelta*1.4
+  };
+
   return {
     wheelRadius,
-    nodes:{rear,front,bb,headTop,headBottom,seatTop,junction,crankEnd},
+    nodes:{rear,front,bb,headTop,headBottom,seatTop,junction,crankEnd,forkMid},
     tubes:[
       {id:"CHAINSTAY",a:rear,b:bb,r:8},
       {id:"SEATSTAY",a:rear,b:seatTop,r:6},
@@ -57,7 +66,8 @@ export function computePreviewGeometry({size,inputs}){
       {id:"TOP_TUBE",a:seatTop,b:headTop,r:13},
       {id:"DOWN_TUBE",a:bb,b:junction,r:18},
       {id:"HEAD_TUBE",a:headBottom,b:headTop,r:19},
-      {id:"FORK",a:headBottom,b:front,r:9}
+      {id:"FORK_UPPER",a:headBottom,b:forkMid,r:10},
+      {id:"FORK_LOWER",a:forkMid,b:front,r:8}
     ],
     dimensions:{
       wheelbase:inputs.wheelbase,
@@ -65,6 +75,7 @@ export function computePreviewGeometry({size,inputs}){
       chainstay:inputs.chainstay,
       seatstay:inputs.seatstay,
       crank:inputs.crankLength,
+      forkOffset:inputs.forkOffset,
       junctionDeltaX:inputs.junctionDeltaX||0,
       junctionDeltaY:inputs.junctionDeltaY||0,
       junctionDeltaZ:inputs.junctionDeltaZ||0
