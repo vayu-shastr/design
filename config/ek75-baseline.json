@@ -1,0 +1,170 @@
+{
+  "configuration_id": "R539-EK75",
+  "name": "VELOXIS Rev 5.3.9 Candidate E-K75",
+  "workbench_role": "ACTIVE_BASELINE",
+  "release_status": "DEVELOPMENT_NOT_RELEASED",
+  "coordinate_system": {
+    "x": "+fore/aft",
+    "y": "+transverse",
+    "z": "+up",
+    "units": "mm"
+  },
+  "dt_ht_junction": {
+    "baseline_definition_mm": 8,
+    "ui_delta_origin_mm": 0,
+    "sensitivity_delta_mm": [
+      -2,
+      2
+    ],
+    "rule": "UI delta 0 means the E-K75 shifted junction itself, not Rev 5.3.8."
+  },
+  "k75": {
+    "family": "DT Kamm-tail / KVF development profile",
+    "lambda": 0.75,
+    "length_mm": 62,
+    "thickness_mm": 17.7,
+    "parent_chord_mm": 82.6666666667,
+    "tail_mm": 9.21,
+    "section_morph": [
+      [
+        0,
+        60,
+        24
+      ],
+      [
+        0.1,
+        64,
+        19.5
+      ],
+      [
+        0.2,
+        62,
+        17.7
+      ],
+      [
+        0.75,
+        62,
+        17.7
+      ],
+      [
+        0.9,
+        66,
+        20.5
+      ],
+      [
+        1,
+        73,
+        28
+      ]
+    ],
+    "wheel_relief_mm": [
+      [
+        0.05,
+        0
+      ],
+      [
+        0.15,
+        2
+      ],
+      [
+        0.25,
+        4
+      ],
+      [
+        0.35,
+        2
+      ],
+      [
+        0.45,
+        0
+      ]
+    ]
+  },
+  "tyre_design_envelope": {
+    "radial_mm": 344.7,
+    "max_width_mm": 39
+  },
+  "clearance_gate_mm": {
+    "minimum": 7,
+    "preferred": [
+      10,
+      12
+    ]
+  },
+  "sizes": {
+    "XS": {
+      "stack": 520,
+      "reach": 365,
+      "ht": 85,
+      "ha": 71,
+      "sa": 74.5,
+      "cs": 415,
+      "bb_drop": 75,
+      "fork_offset": 54.8,
+      "fork_ac_study": 408,
+      "crank": 150,
+      "wheelbase_reference": 984.35,
+      "seat_tube": 450
+    },
+    "S": {
+      "stack": 538,
+      "reach": 376,
+      "ht": 100,
+      "ha": 71.5,
+      "sa": 74,
+      "cs": 415,
+      "bb_drop": 75,
+      "fork_offset": 52.4,
+      "fork_ac_study": 408,
+      "crank": 160,
+      "wheelbase_reference": 994.34,
+      "seat_tube": 478
+    },
+    "M": {
+      "stack": 555,
+      "reach": 388,
+      "ht": 120,
+      "ha": 72,
+      "sa": 73.7,
+      "cs": 418,
+      "bb_drop": 75,
+      "fork_offset": 50.5,
+      "fork_ac_study": 403,
+      "crank": 170,
+      "wheelbase_reference": 1008.28,
+      "seat_tube": 505
+    },
+    "L": {
+      "stack": 578,
+      "reach": 398,
+      "ht": 145,
+      "ha": 72.3,
+      "sa": 73.3,
+      "cs": 420,
+      "bb_drop": 75,
+      "fork_offset": 49.9,
+      "fork_ac_study": "400-401",
+      "crank": 172.5,
+      "wheelbase_reference": 1024.16,
+      "seat_tube": 535
+    },
+    "XL": {
+      "stack": 602,
+      "reach": 408,
+      "ht": 170,
+      "ha": 72.5,
+      "sa": 73,
+      "cs": 422,
+      "bb_drop": 75,
+      "fork_offset": 47.8,
+      "fork_ac_study": 400,
+      "crank": 175,
+      "wheelbase_reference": 1039.56,
+      "seat_tube": 565
+    }
+  },
+  "notes": [
+    "Fork A-C values are study values, not production freeze.",
+    "No FEA/failure result is valid unless linked to exact geometry snapshot, mesh, material card and load case."
+  ]
+}

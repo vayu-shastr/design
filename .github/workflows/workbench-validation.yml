@@ -1,0 +1,32 @@
+name: E-K75 Workbench Validation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install
+        run: npm install
+      - name: Unit tests and production build
+        run: npm run validate
+      - name: Confirm local CAD closure harness parses
+        run: node --check scripts/close-ek75-cad.mjs
+
+  local-fusion-boundary:
+    runs-on: ubuntu-latest
+    needs: static-validation
+    steps:
+      - run: |
+          echo "Fusion/VAYU BRep regeneration is intentionally localhost-only."
+          echo "Run npm run close:cad on the engineering workstation with Fusion and the v0.6.1 add-in active."
+          echo "CI validates the workbench code, not physical/local CAD execution."
