@@ -1,26 +1,39 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>VELOXIS R5.3.9 E-K75 Workbench</title><script type="module" src="/src/main.js"></script></head>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>VELOXIS Engineering Workbench</title><script type="module" src="/src/main.js"></script></head>
 <body>
-<header><div><b>VELOXIS · REV 5.3.9 E-K75</b><small>ENGINEERING WORKBENCH · DEVELOPMENT / NOT RELEASED</small></div><div id="stateStrip"></div></header>
+<header><div><b>VELOXIS · ENGINEERING WORKBENCH</b><small>R5.3.9 E-K75 / VAEA TUBE DEVELOPMENT · DEVELOPMENT / NOT RELEASED</small></div><div id="stateStrip"></div></header>
 <main>
 <aside id="controls">
   <section><h3>Configuration</h3><label>Size <select id="size"></select></label><label>Tyre width <input id="tyreW" type="number" step=".5"></label><label>Tyre height <input id="tyreH" type="number" step=".5"></label><label>Wheelbase <input id="wheelbase" type="number" step=".1"></label><label>Chainstay <input id="chainstay" type="number" step=".1"></label><label>Seatstay target <input id="seatstay" type="number" step=".1"></label><label>BB drop <input id="bbDrop" type="number" step=".1"></label><label>Crank <input id="crank" type="number" step=".5"></label><label>Fork offset <input id="offset" type="number" step=".1"></label></section>
-  <section><h3>E-K75 DT/HT + Kamm station</h3>
+  <section><h3>E-K75 DT/HT station</h3>
     <button id="resetEk75">Reset to E-K75 datum</button>
     <label>Junction ΔX <input id="junctionX" type="range" min="-20" max="20" step=".5" value="0"><output id="junctionXo"></output></label>
     <label>Junction ΔY <input id="junctionY" type="range" min="-10" max="10" step=".5" value="0"><output id="junctionYo"></output></label>
     <label>Junction ΔZ <input id="junctionZ" type="range" min="-10" max="25" step=".5" value="0"><output id="junctionZo"></output></label>
     <label>Section station <input id="station" type="range" min="0" max="1" step=".01" value=".35"><output id="stationO"></output></label>
   </section>
-  <section id="kammDesigner"><h3>Kamm-tail aerofoil tube designer</h3>
-    <div class="tool-note">Symmetric NACA parent section with closed trailing edge, truncated at λ. Geometry tool only; aerodynamic acceptance still requires CFD / validation.</div>
-    <label>Retained chord <input id="kammChord" type="number" min="1" step=".1"></label>
+  <section id="tubeDesigner"><h3>VAEA Premium Tube Shape Designer</h3>
+    <div class="tool-note">Parametric development environment for Kamm, ellipse and superellipse sections. Structural properties are geometric section properties; aerodynamic acceptance remains CFD / physical-test gated.</div>
+    <label>Preset <select id="profilePreset"></select></label>
+    <label>Profile family <select id="profileFamily"><option value="KAMM_NACA">Kamm-tail / NACA parent</option><option value="ELLIPSE">Ellipse</option><option value="SUPERELLIPSE">Superellipse</option></select></label>
+    <label>Chord / length <input id="kammChord" type="number" min="1" step=".1"></label>
     <label>Max thickness <input id="kammThickness" type="number" min="1" step=".1"></label>
-    <label>Retained λ <input id="kammLambda" type="number" min=".05" max="1" step=".01"></label>
-    <div class="button-row"><button id="kammFromStation">Use station envelope</button><button id="kammReset">Reset K75 λ0.75</button></div>
-    <canvas id="kammCanvas" width="360" height="240"></canvas>
+    <label class="kamm-only">Retained λ <input id="kammLambda" type="number" min=".05" max="1" step=".01"></label>
+    <label class="super-only">Superellipse n <input id="superExp" type="number" min="1.2" max="8" step=".1" value="2.5"></label>
+    <label>Section rotation <input id="profileRotation" type="number" min="-90" max="90" step=".5" value="0"></label>
+    <details><summary>Preliminary wall / mass estimate</summary>
+      <label>Uniform wall <input id="wallThickness" type="number" min=".1" step=".1" value="2.5"></label>
+      <label>Density g/cm³ <input id="profileDensity" type="number" min=".1" step=".01" value="1.55"></label>
+      <div class="tool-note compact">Thin-wall uniform estimate only. It is not a ply-book laminate mass calculation.</div>
+    </details>
+    <div class="button-row"><button id="kammFromStation">Use station envelope</button><button id="kammReset">Reset K75</button></div>
+    <canvas id="kammCanvas" width="360" height="260"></canvas>
     <div id="kammStats" class="mono"></div>
-    <div class="button-row"><button id="exportKammDxf">Export DXF</button><button id="exportKammCsv">Export CSV</button><button id="exportKammJson">Export JSON</button></div>
+    <div class="compare-title">A/B DESIGN COMPARISON</div>
+    <div class="button-row"><button id="saveProfileA">Capture A</button><button id="saveProfileB">Capture B</button><button id="clearCompare">Clear</button></div>
+    <div id="compareStats" class="mono compare-box">Capture two sections to compare area and stiffness geometry.</div>
+    <div class="button-row"><button id="exportKammDxf">DXF</button><button id="exportKammSvg">SVG</button><button id="exportKammCsv">CSV</button><button id="exportKammJson">JSON</button></div>
+    <button id="exportStationSweep" class="wide-button">Export controlled K75 station sweep JSON</button>
   </section>
   <section><h3>Local CAD bridge</h3><label>Token <input id="bridgeToken" type="password" autocomplete="off"></label><button id="bridgeHealth">Health</button><button id="bridgeRun">Regenerate current variant</button><pre id="bridgeOut"></pre></section>
 </aside>
@@ -37,9 +50,10 @@
 </section>
 <aside id="analysis">
  <section><h3>Selection</h3><div id="selection" class="mono">Click the cyan preview or imported STEP.</div></section>
+ <section><h3>Tube engineering panel</h3><div id="tubeEngineering" class="mono">Section metrics will appear here.</div></section>
  <section><h3>Result engine</h3><label>Failure criterion <select id="criterion"><option value="tsai-wu">Tsai-Wu</option><option value="hashin">Hashin 2D</option><option value="max-stress">Max stress</option><option value="puck">Puck (gated)</option></select></label><div id="resultStatus" class="warning">UNSOLVED — load solver/ply result data.</div></section>
  <section><h3>Traceability</h3><div id="trace" class="mono"></div></section>
- <section><h3>Rules</h3><ul><li>Axes: X fore/aft · Y transverse · Z up.</li><li>Cyan geometry = live parametric preview.</li><li>Grey STEP = imported CAD reference until regeneration.</li><li>Geometry or section change invalidates CAD → clearance → mesh → FEA → ply stress → failure → laminate.</li><li>Kamm-tail exports are development geometry, not released aero or laminate authority.</li><li>No synthetic FEA field is displayed as an engineering result.</li></ul></section>
+ <section><h3>Rules</h3><ul><li>Axes: X fore/aft · Y transverse · Z up.</li><li>Cyan geometry = live parametric preview.</li><li>Grey STEP = imported CAD reference until regeneration.</li><li>Tube profile geometry changes invalidate CAD → clearance → mesh → FEA → ply stress → failure → laminate.</li><li>Section moments are geometric properties, not composite laminate stiffness.</li><li>Wall mass is a thin-wall estimate, not ply-book mass authority.</li><li>No synthetic FEA or CFD field is displayed as an engineering result.</li></ul></section>
 </aside>
 </main>
 </body></html>
