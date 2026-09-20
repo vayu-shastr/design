@@ -36,15 +36,17 @@ export class StepViewer{
     this.container=container;
     this.meshes=[];
     this.previewMeshes=[];
+    this.loftMeshes=[];
     this.occt=null;
     this.onSelect=onSelect||(()=>{});
     this.selected=null;
     this.pointerDown=null;
     this.referenceRoot=new THREE.Group();
     this.previewRoot=new THREE.Group();
+    this.loftRoot=new THREE.Group();
     this.scene=new THREE.Scene();
     this.scene.background=new THREE.Color(0x0b1118);
-    this.scene.add(this.referenceRoot,this.previewRoot);
+    this.scene.add(this.referenceRoot,this.previewRoot,this.loftRoot);
 
     this.camera=new THREE.PerspectiveCamera(38,1,0.1,100000);
     this.camera.up.set(0,0,1);
@@ -113,6 +115,55 @@ export class StepViewer{
       m.material.dispose();
     }
     this.previewMeshes=[];
+  }
+
+  clearLoft(){
+    for(const m of this.loftMeshes){
+      this.loftRoot.remove(m);
+      m.geometry?.dispose?.();
+      if(Array.isArray(m.material))m.material.forEach(x=>x.dispose?.());
+      else m.material?.dispose?.();
+    }
+    this.loftMeshes=[];
+  }
+
+  updateLoft(loft,{visible=true,wireframe=true,opacity=.46}={}){
+    this.clearLoft();
+    if(!visible||!loft?.vertices?.length||!loft?.indices?.length)return;
+    const g=new THREE.BufferGeometry();
+    g.setAttribute("position",new THREE.Float32BufferAttribute(loft.vertices,3));
+    g.setIndex(loft.indices);
+    g.computeVertexNormals();
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+
+    const mat=new THREE.MeshStandardMaterial({
+      color:0x21b7e8,
+      metalness:.04,
+      roughness:.38,
+      transparent:true,
+      opacity,
+      side:THREE.DoubleSide,
+      depthWrite:true
+    });
+    const surface=new THREE.Mesh(g,mat);
+    surface.userData={
+      name:"VAEA_MULTI_STATION_LOFT",
+      kind:"DEVELOPMENT_LOFT",
+      continuity:loft.continuity,
+      authorityMatch:loft.authorityMatch
+    };
+    this.loftRoot.add(surface);
+    this.loftMeshes.push(surface);
+
+    if(wireframe){
+      const wg=new THREE.WireframeGeometry(g);
+      const wm=new THREE.LineBasicMaterial({color:0x82dbf4,transparent:true,opacity:.22});
+      const lines=new THREE.LineSegments(wg,wm);
+      lines.userData={name:"VAEA_LOFT_WIREFRAME",kind:"DEVELOPMENT_LOFT_GUIDE"};
+      this.loftRoot.add(lines);
+      this.loftMeshes.push(lines);
+    }
   }
 
   async initOcct(){
@@ -240,7 +291,7 @@ export class StepViewer{
     this.mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
     this.mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
     this.raycaster.setFromCamera(this.mouse,this.camera);
-    const hits=this.raycaster.intersectObjects([...this.previewMeshes,...this.meshes],false);
+    const hits=this.raycaster.intersectObjects([...this.loftMeshes,...this.previewMeshes,...this.meshes],false);
     if(!hits.length)return;
     this.select(hits[0].object);
   }
@@ -256,7 +307,7 @@ export class StepViewer{
   }
 
   sceneBox(){
-    const objects=[...this.meshes,...this.previewMeshes];
+    const objects=[...this.meshes,...this.previewMeshes,...this.loftMeshes];
     return objects.length?finiteBox(objects):new THREE.Box3(new THREE.Vector3(-500,-100,0),new THREE.Vector3(500,100,700));
   }
 
