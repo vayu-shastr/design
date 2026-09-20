@@ -9,3 +9,29 @@ Private engineering application for **VELOXIS Rev 5.3.9 Candidate E-K75**.
 - VYNDI OS patterns may be reused for snapshots, audit lineage, evidence and gates, but VYNDI is not engineering design authority.
 
 Development work is performed on a branch and merged only after test/evidence review.
+
+
+## One-command E-K75 CAD closure
+
+The workbench now contains a fail-hard local closure harness:
+
+```powershell
+npm run close:cad
+```
+
+It reads the v0.6.1 bridge configuration from:
+
+`%LOCALAPPDATA%\VAYU\EngineeringCopilot_v061\bridge_config.json`
+
+so the actual selected localhost port and bearer token are used without copying secrets into the repository. The harness:
+
+1. checks bridge health/status;
+2. sets DEVELOP mode;
+3. runs `run_r539_ek75_candidate`;
+4. runs `ek75_cad_audit_v061` and blocks export unless the development audit passes;
+5. exports the exact frame component `VELOXIS_R539_CANDIDATE_E_K75_M`;
+6. exports fork component `R539_EK75_M_FORK_DEV`;
+7. imports both STEP files through OpenCascade (`occt-import-js`);
+8. hashes the STEP artifacts and writes a JSON evidence record under `evidence/`.
+
+A passing Size-M closure remains **development evidence only**. It does not close all-size CAD, FEA, laminate, manufacturing, prototype or production-release gates.
