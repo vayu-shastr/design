@@ -424,6 +424,42 @@ function renderPreviewBadge(){
   else{b.textContent="LIVE PREVIEW · CAD STALE";b.className="preview-badge stale";}
 }
 
+function renderDashboardCompanion(){
+  const el=document.getElementById("dashboardSectionSummary");
+  if(!el)return;
+  try{
+    const p=currentTubeProfile();
+    const wall=uniformWallEstimate(p,{
+      wallThicknessMm:inputs().profile.wallThicknessMm,
+      densityGcm3:inputs().profile.densityGcm3
+    });
+    el.textContent=
+      `${familyLabel(p.family)}\n`+
+      `Envelope  ${p.bounds.width.toFixed(2)} × ${p.bounds.height.toFixed(2)} mm\n`+
+      `Area      ${p.area.toFixed(1)} mm²\n`+
+      `Ix / Iy   ${sci(p.ix)} / ${sci(p.iy)} mm⁴\n`+
+      `Mass est. ${wall.massPerMetreG.toFixed(1)} g/m`;
+  }catch(err){
+    el.textContent="Section summary unavailable — "+err.message;
+  }
+
+  const tiles=[...document.querySelectorAll(".result-tile")];
+  for(const tile of tiles){
+    const span=tile.querySelector("span");
+    const small=tile.querySelector("small");
+    if(!span||!small)continue;
+    span.textContent="NO DATA";
+    small.textContent="Load validated solver result JSON";
+  }
+  if(resultPayload&&tiles.length){
+    const first=tiles[0];
+    const span=first.querySelector("span");
+    const small=first.querySelector("small");
+    if(span)span.textContent=(resultPayload.field||"SCALAR").toUpperCase();
+    if(small)small.textContent="Validated field loaded into STEP mesh";
+  }
+}
+
 function render(){
   renderState();
   renderMetrics();
@@ -431,6 +467,7 @@ function render(){
   renderLoftStats();
   renderTrace();
   renderPreviewBadge();
+  renderDashboardCompanion();
 }
 
 function applyPreset(id){
@@ -618,6 +655,25 @@ $("bridgeRun").addEventListener("click",async()=>{
   }
 });
 
+function setupDashboardShell(){
+  document.querySelectorAll(".stage-tab").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      document.querySelectorAll(".stage-tab").forEach(x=>x.classList.remove("active"));
+      btn.classList.add("active");
+      const label=btn.textContent.replace(/^\s*\d+\.\s*/,"").trim();
+      const stage=document.getElementById("dashboardStageName");
+      if(stage)stage.textContent=label;
+    });
+  });
+  document.querySelectorAll(".analysis-tab").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      document.querySelectorAll(".analysis-tab").forEach(x=>x.classList.remove("active"));
+      btn.classList.add("active");
+    });
+  });
+}
+
+setupDashboardShell();
 seedControls();
 updateVisualPreview();
 viewer.setView("SIDE");
