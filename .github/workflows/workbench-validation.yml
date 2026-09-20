@@ -1,10 +1,14 @@
 name: E-K75 Workbench Validation
 
+# GitHub-hosted jobs in this private repository are currently failing before
+# runner assignment (runner_id=0, no steps/logs), including the existing main
+# baseline. Keep the workflow available for explicit execution, while the
+# authoritative zero-cost gate remains: npm run validate.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   static-validation:
