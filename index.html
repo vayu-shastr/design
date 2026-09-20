@@ -1,72 +1,239 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>VELOXIS Engineering Workbench</title><script type="module" src="/src/main.js"></script></head>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>VELOXIS · VAEA Engineering Workbench</title>
+  <script type="module" src="/src/main.js"></script>
+</head>
 <body>
-<header><div><b>VELOXIS · ENGINEERING WORKBENCH</b><small>R5.3.9 E-K75 / VAEA TUBE DEVELOPMENT · DEVELOPMENT / NOT RELEASED</small></div><div id="stateStrip"></div></header>
-<main>
-<aside id="controls">
-  <section><h3>Configuration</h3><label>Size <select id="size"></select></label><label>Tyre width <input id="tyreW" type="number" step=".5"></label><label>Tyre height <input id="tyreH" type="number" step=".5"></label><label>Wheelbase <input id="wheelbase" type="number" step=".1"></label><label>Chainstay <input id="chainstay" type="number" step=".1"></label><label>Seatstay target <input id="seatstay" type="number" step=".1"></label><label>BB drop <input id="bbDrop" type="number" step=".1"></label><label>Crank <input id="crank" type="number" step=".5"></label><label>Fork offset <input id="offset" type="number" step=".1"></label></section>
-  <section><h3>E-K75 DT/HT station</h3>
-    <button id="resetEk75">Reset to E-K75 datum</button>
-    <label>Junction ΔX <input id="junctionX" type="range" min="-20" max="20" step=".5" value="0"><output id="junctionXo"></output></label>
-    <label>Junction ΔY <input id="junctionY" type="range" min="-10" max="10" step=".5" value="0"><output id="junctionYo"></output></label>
-    <label>Junction ΔZ <input id="junctionZ" type="range" min="-10" max="25" step=".5" value="0"><output id="junctionZo"></output></label>
-    <label>Section station <input id="station" type="range" min="0" max="1" step=".01" value=".35"><output id="stationO"></output></label>
-  </section>
-  <section id="tubeDesigner"><h3>VAEA Premium Tube Shape Designer</h3>
-    <div class="tool-note">Parametric development environment for Kamm, ellipse and superellipse sections. Structural properties are geometric section properties; aerodynamic acceptance remains CFD / physical-test gated.</div>
-    <label>Preset <select id="profilePreset"></select></label>
-    <label>Profile family <select id="profileFamily"><option value="KAMM_NACA">Kamm-tail / NACA parent</option><option value="ELLIPSE">Ellipse</option><option value="SUPERELLIPSE">Superellipse</option></select></label>
-    <label>Chord / length <input id="kammChord" type="number" min="1" step=".1"></label>
-    <label>Max thickness <input id="kammThickness" type="number" min="1" step=".1"></label>
-    <label class="kamm-only">Retained λ <input id="kammLambda" type="number" min=".05" max="1" step=".01"></label>
-    <label class="super-only">Superellipse n <input id="superExp" type="number" min="1.2" max="8" step=".1" value="2.5"></label>
-    <label>Section rotation <input id="profileRotation" type="number" min="-90" max="90" step=".5" value="0"></label>
-    <details><summary>Preliminary wall / mass estimate</summary>
-      <label>Uniform wall <input id="wallThickness" type="number" min=".1" step=".1" value="2.5"></label>
-      <label>Density g/cm³ <input id="profileDensity" type="number" min=".1" step=".01" value="1.55"></label>
-      <div class="tool-note compact">Thin-wall uniform estimate only. It is not a ply-book laminate mass calculation.</div>
-    </details>
-    <div class="button-row"><button id="kammFromStation">Use station envelope</button><button id="kammReset">Reset K75</button></div>
-    <canvas id="kammCanvas" width="360" height="260"></canvas>
-    <div id="kammStats" class="mono"></div>
-    <div class="compare-title">A/B DESIGN COMPARISON</div>
-    <div class="button-row"><button id="saveProfileA">Capture A</button><button id="saveProfileB">Capture B</button><button id="clearCompare">Clear</button></div>
-    <div id="compareStats" class="mono compare-box">Capture two sections to compare area and stiffness geometry.</div>
-    <div class="button-row"><button id="exportKammDxf">DXF</button><button id="exportKammSvg">SVG</button><button id="exportKammCsv">CSV</button><button id="exportKammJson">JSON</button></div>
-    <button id="exportStationSweep" class="wide-button">Export controlled K75 station sweep JSON</button>
-    <div class="loft-panel">
-      <div class="compare-title">MULTI-STATION 3D LOFT</div>
-      <label class="check-label"><span>Show loft surface</span><input id="loftEnabled" type="checkbox" checked></label>
-      <label>Continuity <select id="loftContinuity"><option value="LINEAR">Linear / G0</option><option value="C1">Smooth C1 / G1-style</option><option value="C2" selected>Smooth C2 / G2-style</option></select></label>
-      <label>Longitudinal rings <input id="loftRings" type="number" min="3" max="240" step="2" value="41"></label>
-      <label>Section points <input id="loftPoints" type="number" min="24" max="240" step="8" value="72"></label>
-      <label>End twist <input id="loftTwist" type="number" min="-90" max="90" step=".5" value="0"></label>
-      <label class="check-label"><span>Inject current section</span><input id="loftUseCurrent" type="checkbox"></label>
-      <label class="check-label"><span>Wireframe overlay</span><input id="loftWireframe" type="checkbox" checked></label>
-      <div class="tool-note compact">C1/C2 here describes parametric section-morph continuity in the development mesh. It is not a certified CAD G1/G2 surface-continuity proof.</div>
-      <div id="loftStats" class="mono compare-box">Loft preview not yet generated.</div>
-      <div class="button-row"><button id="exportLoftObj">OBJ</button><button id="exportLoftStl">STL</button><button id="exportLoftJson">Loft JSON</button></div>
+  <header class="app-header">
+    <div class="brand-block">
+      <div class="veloxis-wordmark">VELOXIS</div>
+      <div class="brand-divider"></div>
+      <div>
+        <div class="product-title">VAEA · Engineering Workbench</div>
+        <div class="product-subtitle">Geometry · Aerodynamics · Composites · Performance · Validation</div>
+      </div>
     </div>
-  </section>
-  <section><h3>Local CAD bridge</h3><label>Token <input id="bridgeToken" type="password" autocomplete="off"></label><button id="bridgeHealth">Health</button><button id="bridgeRun">Regenerate current variant</button><pre id="bridgeOut"></pre></section>
-</aside>
-<section id="viewportWrap">
- <div id="toolbar">
-   <label class="file">Load STEP<input id="stepFile" type="file" accept=".step,.stp"></label>
-   <label class="file">Load result JSON<input id="resultFile" type="file" accept=".json"></label>
-   <button data-view="SIDE">SIDE</button><button data-view="TOP">TOP</button><button data-view="FRONT">FRONT</button><button data-view="ISO">ISO</button>
-   <button id="resetField">Reset result colours</button>
-   <span id="previewBadge" class="preview-badge">LIVE PREVIEW · NO STEP</span>
- </div>
- <div id="viewport"></div>
- <div id="metrics"></div>
-</section>
-<aside id="analysis">
- <section><h3>Selection</h3><div id="selection" class="mono">Click the cyan preview or imported STEP.</div></section>
- <section><h3>Tube engineering panel</h3><div id="tubeEngineering" class="mono">Section metrics will appear here.</div></section>
- <section><h3>Result engine</h3><label>Failure criterion <select id="criterion"><option value="tsai-wu">Tsai-Wu</option><option value="hashin">Hashin 2D</option><option value="max-stress">Max stress</option><option value="puck">Puck (gated)</option></select></label><div id="resultStatus" class="warning">UNSOLVED — load solver/ply result data.</div></section>
- <section><h3>Traceability</h3><div id="trace" class="mono"></div></section>
- <section><h3>Rules</h3><ul><li>Axes: X fore/aft · Y transverse · Z up.</li><li>Cyan geometry = live parametric preview.</li><li>Grey STEP = imported CAD reference until regeneration.</li><li>Tube profile geometry changes invalidate CAD → clearance → mesh → FEA → ply stress → failure → laminate.</li><li>Section moments are geometric properties, not composite laminate stiffness.</li><li>Wall mass is a thin-wall estimate, not ply-book mass authority.</li><li>No synthetic FEA or CFD field is displayed as an engineering result.</li></ul></section>
-</aside>
-</main>
-</body></html>
+    <div class="header-centre">
+      <div class="motto">LIGHTER · FURTHER · STRONGER</div>
+      <div class="motto-sub">ENGINEERED FOR ENDURANCE</div>
+    </div>
+    <div class="header-right">
+      <div class="rev-chip">Rev 5.3.9 E-K75</div>
+      <div id="stateStrip"></div>
+    </div>
+  </header>
+
+  <nav class="stage-nav" aria-label="Engineering stages">
+    <button class="stage-tab active" data-stage="design"><span>1.</span> DESIGN</button>
+    <button class="stage-tab" data-stage="geometry"><span>2.</span> GEOMETRY</button>
+    <button class="stage-tab" data-stage="clearance"><span>3.</span> CLEARANCE & FIT</button>
+    <button class="stage-tab" data-stage="structure"><span>4.</span> STRUCTURE</button>
+    <button class="stage-tab" data-stage="laminate"><span>5.</span> LAMINATE</button>
+    <button class="stage-tab" data-stage="manufacturing"><span>6.</span> MANUFACTURING</button>
+    <button class="stage-tab" data-stage="validation"><span>7.</span> VALIDATION</button>
+    <div class="menu-strip"><span>FILE</span><span>VIEW</span><span>TOOLS</span><span>SETTINGS</span><span>HELP</span></div>
+  </nav>
+
+  <main class="dashboard-shell">
+    <aside id="controls" class="left-rail">
+      <section class="panel compact-panel">
+        <div class="panel-head"><h3>Geometry Controls</h3><span class="panel-kicker">VEDM governed</span></div>
+        <label>Size <select id="size"></select></label>
+        <label>Tyre width <input id="tyreW" type="number" step=".5"></label>
+        <label>Tyre height <input id="tyreH" type="number" step=".5"></label>
+        <label>Wheelbase <input id="wheelbase" type="number" step=".1"></label>
+        <label>Chainstay <input id="chainstay" type="number" step=".1"></label>
+        <label>Seatstay target <input id="seatstay" type="number" step=".1"></label>
+        <label>BB drop <input id="bbDrop" type="number" step=".1"></label>
+        <label>Crank <input id="crank" type="number" step=".5"></label>
+        <label>Fork offset <input id="offset" type="number" step=".1"></label>
+      </section>
+
+      <section class="panel compact-panel">
+        <div class="panel-head"><h3>E-K75 DT/HT Station</h3><span class="panel-kicker">datum control</span></div>
+        <button id="resetEk75" class="wide-button">Reset to E-K75 datum</button>
+        <label class="range-row"><span>Junction ΔX</span><input id="junctionX" type="range" min="-20" max="20" step=".5" value="0"><output id="junctionXo"></output></label>
+        <label class="range-row"><span>Junction ΔY</span><input id="junctionY" type="range" min="-10" max="10" step=".5" value="0"><output id="junctionYo"></output></label>
+        <label class="range-row"><span>Junction ΔZ</span><input id="junctionZ" type="range" min="-10" max="25" step=".5" value="0"><output id="junctionZo"></output></label>
+        <label class="range-row"><span>Section station</span><input id="station" type="range" min="0" max="1" step=".01" value=".35"><output id="stationO"></output></label>
+      </section>
+
+      <section id="tubeDesigner" class="panel studio-panel">
+        <div class="panel-head"><h3>VAEA Tube Shape Studio</h3><span class="panel-kicker">premium</span></div>
+        <div class="tool-note">Parametric Kamm / ellipse / superellipse development. CFD and laminate acceptance remain solver-gated.</div>
+        <label>Preset <select id="profilePreset"></select></label>
+        <label>Profile family <select id="profileFamily"><option value="KAMM_NACA">Kamm-tail / NACA parent</option><option value="ELLIPSE">Ellipse</option><option value="SUPERELLIPSE">Superellipse</option></select></label>
+        <label>Chord / length <input id="kammChord" type="number" min="1" step=".1"></label>
+        <label>Max thickness <input id="kammThickness" type="number" min="1" step=".1"></label>
+        <label class="kamm-only">Retained λ <input id="kammLambda" type="number" min=".05" max="1" step=".01"></label>
+        <label class="super-only">Superellipse n <input id="superExp" type="number" min="1.2" max="8" step=".1" value="2.5"></label>
+        <label>Section rotation <input id="profileRotation" type="number" min="-90" max="90" step=".5" value="0"></label>
+
+        <div class="studio-actions">
+          <button id="kammFromStation">Use station</button>
+          <button id="kammReset">Reset K75</button>
+        </div>
+
+        <div class="section-preview-title">Cross-Section Preview</div>
+        <canvas id="kammCanvas" width="360" height="260"></canvas>
+        <div id="kammStats" class="mono dense-readout"></div>
+
+        <details>
+          <summary>Preliminary wall / mass estimate</summary>
+          <label>Uniform wall <input id="wallThickness" type="number" min=".1" step=".1" value="2.5"></label>
+          <label>Density g/cm³ <input id="profileDensity" type="number" min=".1" step=".01" value="1.55"></label>
+        </details>
+
+        <div class="compare-title">A/B Section Comparison</div>
+        <div class="studio-actions">
+          <button id="saveProfileA">Capture A</button>
+          <button id="saveProfileB">Capture B</button>
+          <button id="clearCompare">Clear</button>
+        </div>
+        <div id="compareStats" class="mono compare-box">Capture two sections to compare geometry.</div>
+
+        <div class="studio-actions export-row">
+          <button id="exportKammDxf">DXF</button><button id="exportKammSvg">SVG</button><button id="exportKammCsv">CSV</button><button id="exportKammJson">JSON</button>
+        </div>
+        <button id="exportStationSweep" class="wide-button">Export controlled K75 station sweep</button>
+
+        <div class="loft-panel">
+          <div class="panel-subtitle">Multi-Station 3D Loft</div>
+          <label class="check-label"><span>Show loft surface</span><input id="loftEnabled" type="checkbox" checked></label>
+          <label>Continuity <select id="loftContinuity"><option value="LINEAR">Linear / G0</option><option value="C1">Smooth C1 / G1-style</option><option value="C2" selected>Smooth C2 / G2-style</option></select></label>
+          <label>Longitudinal rings <input id="loftRings" type="number" min="3" max="240" step="2" value="41"></label>
+          <label>Section points <input id="loftPoints" type="number" min="24" max="240" step="8" value="72"></label>
+          <label>End twist <input id="loftTwist" type="number" min="-90" max="90" step=".5" value="0"></label>
+          <label class="check-label"><span>Inject current section</span><input id="loftUseCurrent" type="checkbox"></label>
+          <label class="check-label"><span>Wireframe overlay</span><input id="loftWireframe" type="checkbox" checked></label>
+          <div id="loftStats" class="mono compare-box">Loft preview not generated.</div>
+          <div class="studio-actions"><button id="exportLoftObj">OBJ</button><button id="exportLoftStl">STL</button><button id="exportLoftJson">Loft JSON</button></div>
+        </div>
+      </section>
+    </aside>
+
+    <section id="viewportWrap" class="centre-stage">
+      <div id="toolbar" class="viewport-toolbar">
+        <label class="file">Load STEP<input id="stepFile" type="file" accept=".step,.stp"></label>
+        <label class="file">Load result JSON<input id="resultFile" type="file" accept=".json"></label>
+        <button data-view="SIDE">SIDE</button><button data-view="TOP">TOP</button><button data-view="FRONT">FRONT</button><button data-view="ISO">ISO</button>
+        <button id="resetField">Reset result colours</button>
+        <span id="previewBadge" class="preview-badge">LIVE PREVIEW · NO STEP</span>
+      </div>
+
+      <div class="viewport-frame">
+        <div class="viewport-legend">
+          <div><i class="legend-swatch development"></i>Development · Rev 5.3.9 E-K75</div>
+          <div><i class="legend-swatch reference"></i>Imported STEP reference</div>
+        </div>
+        <div class="viewport-status-banner">
+          <span>Engineering geometry</span>
+          <b id="dashboardStageName">DESIGN</b>
+        </div>
+        <div id="viewport"></div>
+      </div>
+
+      <div id="metrics" class="metric-strip"></div>
+
+      <div class="lower-diagnostics">
+        <section class="diagnostic-card">
+          <div class="diag-head">Clearance Envelope</div>
+          <div class="diag-value unsolved">UNSOLVED</div>
+          <div class="diag-caption">Exact tyre / DT / crown clearance requires matching CAD or clearance result.</div>
+          <div class="gate-line"><span>Minimum gate</span><b>7 mm</b></div>
+          <div class="gate-line"><span>Preferred</span><b>10–12 mm</b></div>
+        </section>
+        <section class="diagnostic-card">
+          <div class="diag-head">Tube Cross-Section</div>
+          <div id="dashboardSectionSummary" class="mono diag-mono">Live section properties are shown in the engineering panel.</div>
+        </section>
+        <section class="diagnostic-card consequence-summary">
+          <div class="diag-head">Design Change → Consequence</div>
+          <div class="consequence-chain">
+            <span>Geometry</span><i>→</i><span>Clearance</span><i>→</i><span>Mesh</span><i>→</i><span>FEA</span><i>→</i><span>Ply Stress</span><i>→</i><span>Failure</span><i>→</i><span>Laminate</span>
+          </div>
+          <div class="diag-caption">Any geometry change invalidates downstream evidence until regenerated and re-solved.</div>
+        </section>
+      </div>
+
+      <div class="pipeline-panel">
+        <div class="pipeline-title">Design Change → Consequence Pipeline</div>
+        <div class="pipeline-grid">
+          <div class="pipe-step active"><b>1. Geometry Change</b><span>Current parametric configuration</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><b>2. Clearance</b><span>Tyre / DT / crown / toe</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><b>3. Mesh Update</b><span>Local refinement / junctions</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><b>4. FEA</b><span>Load cases require solver evidence</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><b>5. Ply Stress</b><span>σ₁ · σ₂ · τ₁₂</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><b>6. Failure</b><span>Tsai-Wu / Hashin</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><b>7. Validation</b><span>Prototype / ISO / review</span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside id="analysis" class="right-rail">
+      <div class="analysis-tabs">
+        <button class="analysis-tab active" data-panel="structure">STRUCTURE</button>
+        <button class="analysis-tab" data-panel="laminate">LAMINATE</button>
+        <button class="analysis-tab" data-panel="clearance">CLEARANCE</button>
+        <button class="analysis-tab" data-panel="validation">VALIDATION</button>
+      </div>
+
+      <section class="panel result-overview">
+        <div class="panel-head"><h3>Analysis Result Matrix</h3><span class="panel-kicker">solver governed</span></div>
+        <div class="result-matrix">
+          <div class="result-tile"><b>σ₁</b><span>NO DATA</span><small>Load solver result JSON</small></div>
+          <div class="result-tile"><b>σ₂</b><span>NO DATA</span><small>Load solver result JSON</small></div>
+          <div class="result-tile"><b>τ₁₂</b><span>NO DATA</span><small>Load solver result JSON</small></div>
+          <div class="result-tile"><b>Tsai-Wu</b><span>NO DATA</span><small>Failure field not loaded</small></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h3>Selection</h3></div>
+        <div id="selection" class="mono">Click the cyan preview or imported STEP.</div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h3>Tube Engineering Panel</h3></div>
+        <div id="tubeEngineering" class="mono"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h3>Result Engine</h3></div>
+        <label>Failure criterion <select id="criterion"><option value="tsai-wu">Tsai-Wu</option><option value="hashin">Hashin 2D</option><option value="max-stress">Max stress</option><option value="puck">Puck (gated)</option></select></label>
+        <div id="resultStatus" class="warning">UNSOLVED — load solver/ply result data.</div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head"><h3>Traceability</h3></div>
+        <div id="trace" class="mono"></div>
+      </section>
+
+      <section class="panel authority-panel">
+        <div class="panel-head"><h3>Design Baseline & Status</h3></div>
+        <div class="authority-grid">
+          <div class="authority-card"><span>Rev 5.3.8</span><b>CONTROLLED REFERENCE</b><small>VEDM authority retained</small></div>
+          <div class="authority-card development-card"><span>Rev 5.3.9 E-K75</span><b>DEVELOPMENT</b><small>Engineering evaluation</small></div>
+        </div>
+        <div class="governance-warning">FEA, ply and failure results require validated material data and exact geometry provenance. Development results are not release authority.</div>
+      </section>
+
+      <section class="panel bridge-panel">
+        <div class="panel-head"><h3>Local CAD Bridge</h3></div>
+        <label>Token <input id="bridgeToken" type="password" autocomplete="off"></label>
+        <div class="studio-actions"><button id="bridgeHealth">Health</button><button id="bridgeRun">Regenerate current variant</button></div>
+        <pre id="bridgeOut"></pre>
+      </section>
+    </aside>
+  </main>
+</body>
+</html>
