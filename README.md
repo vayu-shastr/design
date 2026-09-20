@@ -52,3 +52,32 @@ The workbench now includes a development-only parametric Kamm-tail section desig
 - Any custom Kamm section invalidates downstream CAD/clearance/mesh/FEA state.
 - The existing local CAD bridge is intentionally blocked for custom Kamm overrides until its regeneration contract accepts the custom profile. This prevents an exported baseline CAD model from being misrepresented as the edited tube section.
 - The designer is a geometric development tool; aerodynamic release still requires CFD and physical validation.
+
+
+## VAEA Premium Tube Shape Designer
+
+The workbench now includes a broader section-development environment above the original Kamm-tail tool.
+
+### Profile families
+- Kamm-tail / symmetric NACA parent with truncation ratio λ
+- Ellipse
+- Superellipse with adjustable exponent
+- Section rotation about centroid
+
+### Engineering outputs
+- Closed section coordinates and envelope
+- Area, perimeter and centroid
+- Centroidal Ix, Iy and Ixy
+- Principal second moments and principal-axis angle
+- Geometric polar moment Ix + Iy
+- Preliminary thin-wall uniform wall-area and mass-per-metre estimate
+- A/B profile comparison with percentage deltas
+- Controlled K75 station sweep export
+- DXF, SVG, CSV and traceable JSON exports
+
+### Governance
+- Controlled K75 station geometry remains the only profile accepted by the existing CAD regeneration bridge.
+- Any custom family, rotation, chord, thickness or λ change is a development override and invalidates downstream CAD/clearance/mesh/FEA/ply-stress/failure/laminate state.
+- Section moments are geometric properties only; they are not substitutes for composite CLT/ABD stiffness.
+- The wall/mass estimate assumes a uniform thin wall and is not ply-book mass authority.
+- Aerodynamic drag, yaw response and separation remain explicitly UNSOLVED until CFD or physical validation is linked.
