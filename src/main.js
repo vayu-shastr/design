@@ -7,6 +7,7 @@ import {
   profileToCsv,profileToDxf,profileToSvg,profileToJson,
   TUBE_PROFILE_PRESETS
 } from "./engines/tube-profile.js";
+import {buildK75Loft,loftToObj,loftToStl,loftToJson} from "./engines/tube-loft.js";
 import {computePreviewGeometry} from "./engines/preview-geometry.js";
 import {StepViewer} from "./viewer/step-viewer.js";
 import {VayuBridge} from "./integrations/bridge-client.js";
@@ -18,6 +19,8 @@ let resultPayload=null;
 let stepLoaded=false;
 let compareA=null;
 let compareB=null;
+let latestLoft=null;
+let loftError=null;
 
 const viewer=new StepViewer($("viewport"),{
   onSelect:sel=>{
@@ -101,6 +104,35 @@ function isKammBaselineForStation(i=inputs()){
     && approx(i.profile.rotationDeg,0,.0005);
 }
 
+function loftInputs(){
+  return {
+    enabled:$("loftEnabled").checked,
+    continuity:$("loftContinuity").value,
+    ringCount:+$("loftRings").value,
+    pointsPerRing:+$("loftPoints").value,
+    twistDeg:+$("loftTwist").value,
+    useCurrent:$("loftUseCurrent").checked,
+    wireframe:$("loftWireframe").checked
+  };
+}
+
+function isExactControlledLoftOverride(i=inputs()){
+  const row=baseline.k75.section_morph.find(r=>Math.abs(Number(r[0])-i.station)<1e-8);
+  return !!row
+    && i.profile.family==="KAMM_NACA"
+    && approx(i.profile.chord,Number(row[1]),.05)
+    && approx(i.profile.thickness,Number(row[2]),.05)
+    && approx(i.profile.lambda,baseline.k75.lambda,.0005)
+    && approx(i.profile.rotationDeg,0,.0005);
+}
+
+function loftGeometryIsBridgeSafe(){
+  const li=loftInputs();
+  return li.continuity==="C2"
+    && approx(li.twistDeg,0,.0005)
+    && !li.useCurrent;
+}
+
 function isBaselineVariant(){
   const i=inputs(),g=currentSize();
   return approx(i.wheelbase,g.wheelbase_reference,.05)
@@ -111,7 +143,28 @@ function isBaselineVariant(){
     && approx(i.junctionDeltaX,0)
     && approx(i.junctionDeltaY,0)
     && approx(i.junctionDeltaZ,0)
-    && isKammBaselineForStation(i);
+    && isKammBaselineForStation(i)
+    && loftGeometryIsBridgeSafe();
+}
+
+function currentLoft(preview){
+  const i=inputs();
+  const li=loftInputs();
+  const override=li.useCurrent?{
+    station:i.station,
+    profile:currentTubeProfile(),
+    authorityMatch:isExactControlledLoftOverride(i)
+  }:null;
+  return buildK75Loft({
+    baseline,
+    start:preview.nodes.bb,
+    end:preview.nodes.junction,
+    continuity:li.continuity,
+    ringCount:li.ringCount,
+    pointsPerRing:li.pointsPerRing,
+    twistDeg:li.twistDeg,
+    override
+  });
 }
 
 function updateVisualPreview(){
@@ -122,6 +175,16 @@ function updateVisualPreview(){
     tyreHeight:i.tyre.inflatedHeight,
     tyreWidth:i.tyre.inflatedWidth
   });
+  const li=loftInputs();
+  try{
+    latestLoft=currentLoft(preview);
+    loftError=null;
+    viewer.updateLoft(latestLoft,{visible:li.enabled,wireframe:li.wireframe,opacity:.46});
+  }catch(err){
+    latestLoft=null;
+    loftError=err;
+    viewer.clearLoft();
+  }
 }
 
 function geometryChanged(reason="geometry edited"){
@@ -321,6 +384,25 @@ function profileExportMeta(){
   };
 }
 
+function renderLoftStats(){
+  if(loftError){
+    $("loftStats").textContent="LOFT INVALID — "+loftError.message;
+    return;
+  }
+  if(!latestLoft){
+    $("loftStats").textContent="Loft preview not generated.";
+    return;
+  }
+  const l=latestLoft;
+  const triangles=l.indices.length/3;
+  $("loftStats").textContent=
+    `path ${l.path.lengthMm.toFixed(1)} mm · ${l.ringCount} rings × ${l.pointsPerRing} points · ${triangles} triangles\n`+
+    `morph ${l.continuity} (order ${l.continuityOrder}) · twist ${l.twistDeg.toFixed(1)}° · surface ${l.surfaceAreaMm2.toFixed(0)} mm²\n`+
+    `section area ${l.sectionEnvelope.minAreaMm2.toFixed(1)} → ${l.sectionEnvelope.maxAreaMm2.toFixed(1)} mm²\n`+
+    `controls ${l.controls.length} · authority ${l.authorityMatch?"CONTROLLED STATION SET":"DEVELOPMENT OVERRIDE"}\n`+
+    `CAD G1/G2 certification: NO — development parametric mesh only`;
+}
+
 function renderTrace(){
   const i=inputs();
   $("trace").textContent=
@@ -330,6 +412,7 @@ function renderTrace(){
     `CURRENT: ΔX ${i.junctionDeltaX.toFixed(1)} / ΔY ${i.junctionDeltaY.toFixed(1)} / ΔZ ${i.junctionDeltaZ.toFixed(1)} mm\n`+
     `TUBE: ${familyLabel(i.profile.family)} · ${i.profile.chord.toFixed(2)} × ${i.profile.thickness.toFixed(2)} mm · rot ${i.profile.rotationDeg.toFixed(2)}°\n`+
     `AUTHORITY: ${isKammBaselineForStation(i)?"CONTROLLED K75 STATION MATCH":"DEVELOPMENT OVERRIDE"}\n`+
+    `LOFT: ${latestLoft?latestLoft.continuity+" · "+(latestLoft.authorityMatch?"CONTROLLED":"DEVELOPMENT"):"INVALID/UNAVAILABLE"}\n`+
     `VISUAL: cyan = live preview; grey = STEP reference\n`+
     `RESULT FIELD: ${resultPayload?.field||"UNSOLVED"}`;
 }
@@ -345,6 +428,7 @@ function render(){
   renderState();
   renderMetrics();
   renderTubeDesigner();
+  renderLoftStats();
   renderTrace();
   renderPreviewBadge();
 }
@@ -371,6 +455,8 @@ $("size").addEventListener("change",e=>loadSize(e.target.value));
   $(id).addEventListener("input",()=>geometryChanged(id+" changed"));
 });
 ["wallThickness","profileDensity"].forEach(id=>$(id).addEventListener("input",render));
+["loftContinuity","loftTwist","loftUseCurrent"].forEach(id=>$(id).addEventListener("input",()=>geometryChanged(id+" changed")));
+["loftRings","loftPoints","loftEnabled","loftWireframe"].forEach(id=>$(id).addEventListener("input",()=>{updateVisualPreview();render();}));
 $("profilePreset").addEventListener("change",e=>applyPreset(e.target.value));
 
 $("resetEk75").addEventListener("click",()=>loadSize(size));
@@ -436,6 +522,24 @@ $("exportStationSweep").addEventListener("click",()=>{
   }catch(e){alert("Station sweep export blocked: "+e.message);}
 });
 
+$("exportLoftObj").addEventListener("click",()=>{try{
+  if(!latestLoft)throw loftError||new Error("loft unavailable");
+  downloadText(`VELOXIS_K75_LOFT_${size}_${latestLoft.continuity}.obj`,loftToObj(latestLoft),"text/plain");
+}catch(e){alert("Loft OBJ export blocked: "+e.message);}});
+$("exportLoftStl").addEventListener("click",()=>{try{
+  if(!latestLoft)throw loftError||new Error("loft unavailable");
+  downloadText(`VELOXIS_K75_LOFT_${size}_${latestLoft.continuity}.stl`,loftToStl(latestLoft),"model/stl");
+}catch(e){alert("Loft STL export blocked: "+e.message);}});
+$("exportLoftJson").addEventListener("click",()=>{try{
+  if(!latestLoft)throw loftError||new Error("loft unavailable");
+  downloadText(`VELOXIS_K75_LOFT_${size}_${latestLoft.continuity}.json`,loftToJson(latestLoft,{
+    configuration:baseline.configuration_id,
+    size,
+    selected_station:+$("station").value,
+    status:"DEVELOPMENT_NOT_RELEASED"
+  }),"application/json");
+}catch(e){alert("Loft JSON export blocked: "+e.message);}});
+
 document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("click",()=>viewer.setView(btn.dataset.view)));
 
 $("stepFile").addEventListener("change",async e=>{
@@ -488,8 +592,8 @@ $("bridgeRun").addEventListener("click",async()=>{
   if(!token){$("bridgeOut").textContent="Bridge token required.";return;}
   const b=new VayuBridge({token});
   const i=inputs();
-  if(!isKammBaselineForStation(i)){
-    $("bridgeOut").textContent="BLOCKED — the premium tube section is a development override. The current CAD bridge regenerates the controlled K75 station profile only. Export DXF/SVG/CSV/JSON for CAD development or reset the section to the controlled K75 station before regeneration.";
+  if(!isKammBaselineForStation(i)||!loftGeometryIsBridgeSafe()){
+    $("bridgeOut").textContent="BLOCKED — current tube/loft settings are outside the existing CAD bridge contract. Reset the section to the controlled K75 station, use C2 loft preview, zero twist, and disable current-section injection before controlled CAD regeneration. OBJ/STL/JSON loft exports remain development geometry only.";
     return;
   }
   const payload={

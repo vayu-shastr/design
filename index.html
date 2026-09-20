@@ -34,6 +34,19 @@
     <div id="compareStats" class="mono compare-box">Capture two sections to compare area and stiffness geometry.</div>
     <div class="button-row"><button id="exportKammDxf">DXF</button><button id="exportKammSvg">SVG</button><button id="exportKammCsv">CSV</button><button id="exportKammJson">JSON</button></div>
     <button id="exportStationSweep" class="wide-button">Export controlled K75 station sweep JSON</button>
+    <div class="loft-panel">
+      <div class="compare-title">MULTI-STATION 3D LOFT</div>
+      <label class="check-label"><span>Show loft surface</span><input id="loftEnabled" type="checkbox" checked></label>
+      <label>Continuity <select id="loftContinuity"><option value="LINEAR">Linear / G0</option><option value="C1">Smooth C1 / G1-style</option><option value="C2" selected>Smooth C2 / G2-style</option></select></label>
+      <label>Longitudinal rings <input id="loftRings" type="number" min="3" max="240" step="2" value="41"></label>
+      <label>Section points <input id="loftPoints" type="number" min="24" max="240" step="8" value="72"></label>
+      <label>End twist <input id="loftTwist" type="number" min="-90" max="90" step=".5" value="0"></label>
+      <label class="check-label"><span>Inject current section</span><input id="loftUseCurrent" type="checkbox"></label>
+      <label class="check-label"><span>Wireframe overlay</span><input id="loftWireframe" type="checkbox" checked></label>
+      <div class="tool-note compact">C1/C2 here describes parametric section-morph continuity in the development mesh. It is not a certified CAD G1/G2 surface-continuity proof.</div>
+      <div id="loftStats" class="mono compare-box">Loft preview not yet generated.</div>
+      <div class="button-row"><button id="exportLoftObj">OBJ</button><button id="exportLoftStl">STL</button><button id="exportLoftJson">Loft JSON</button></div>
+    </div>
   </section>
   <section><h3>Local CAD bridge</h3><label>Token <input id="bridgeToken" type="password" autocomplete="off"></label><button id="bridgeHealth">Health</button><button id="bridgeRun">Regenerate current variant</button><pre id="bridgeOut"></pre></section>
 </aside>

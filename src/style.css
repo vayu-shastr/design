@@ -12,3 +12,9 @@ details{margin:8px 0;border-top:1px solid #243341;border-bottom:1px solid #24334
 summary{cursor:pointer;font-size:11px;color:#91a9bb;letter-spacing:.04em}
 [hidden]{display:none!important}
 #tubeEngineering{line-height:1.6}
+
+.loft-panel{margin-top:12px;padding-top:4px;border-top:1px solid #2a3a48}
+.loft-panel .compare-title{margin-bottom:7px}
+.check-label{grid-template-columns:1fr auto!important}
+.check-label input[type=checkbox]{width:18px;height:18px;accent-color:#5ad4ff}
+#loftStats{margin-top:7px;padding:8px;border:1px solid #244154;border-radius:5px;background:#09131b;color:#a9c9da}
