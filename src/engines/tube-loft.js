@@ -127,11 +127,6 @@ function rotatedBasis(normal,transverse,tangent,angleRad){
   return {normal:n,transverse:y};
 }
 
-function ringCentroid3(points){
-  const n=points.length;
-  return points.reduce((a,p)=>({x:a.x+p.x/n,y:a.y+p.y/n,z:a.z+p.z/n}),{x:0,y:0,z:0});
-}
-
 export function buildK75Loft({
   baseline,
   start,
@@ -162,7 +157,9 @@ export function buildK75Loft({
 
   for(let i=0;i<ringsN;i++){
     const station=i/(ringsN-1);
-    const section=ringSectionAt(controlSections,station,continuity);
+    const rawSection=ringSectionAt(controlSections,station,continuity);
+    const rawProps=polygonEngineeringProperties(rawSection);
+    const section=rawSection.map(p=>({x:p.x-rawProps.centroid.x,y:p.y-rawProps.centroid.y}));
     const sectionProps=polygonEngineeringProperties(section);
     minArea=Math.min(minArea,sectionProps.area);maxArea=Math.max(maxArea,sectionProps.area);
     minPerimeter=Math.min(minPerimeter,sectionProps.perimeter);maxPerimeter=Math.max(maxPerimeter,sectionProps.perimeter);
@@ -175,7 +172,7 @@ export function buildK75Loft({
       ring.push(point);
       vertices.push(point.x,point.y,point.z);
     }
-    rings.push({station,center,centroid:ringCentroid3(ring),areaMm2:sectionProps.area,perimeterMm:sectionProps.perimeter,points:ring});
+    rings.push({station,center,centroid:{...center},areaMm2:sectionProps.area,perimeterMm:sectionProps.perimeter,points:ring});
   }
 
   const indices=[];
