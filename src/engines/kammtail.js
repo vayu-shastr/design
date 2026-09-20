@@ -91,7 +91,7 @@ export function buildKammTailProfile({
       y:-nacaSymmetricHalfThickness({xNorm,thicknessRatio,parentChord})
     });
   }
-  const points=[...upper,...lower.slice(1,-1)];
+  const points=[...upper,...lower.slice(0,-1)];
   const tailHalf=nacaSymmetricHalfThickness({xNorm:lam,thicknessRatio,parentChord});
   const tailThickness=2*tailHalf;
   const area=polygonArea(points);
