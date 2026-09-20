@@ -5,13 +5,22 @@
 <main>
 <aside id="controls">
   <section><h3>Configuration</h3><label>Size <select id="size"></select></label><label>Tyre width <input id="tyreW" type="number" step=".5"></label><label>Tyre height <input id="tyreH" type="number" step=".5"></label><label>Wheelbase <input id="wheelbase" type="number" step=".1"></label><label>Chainstay <input id="chainstay" type="number" step=".1"></label><label>Seatstay target <input id="seatstay" type="number" step=".1"></label><label>BB drop <input id="bbDrop" type="number" step=".1"></label><label>Crank <input id="crank" type="number" step=".5"></label><label>Fork offset <input id="offset" type="number" step=".1"></label></section>
-  <section><h3>E-K75 DT/HT + Kamm</h3>
+  <section><h3>E-K75 DT/HT + Kamm station</h3>
     <button id="resetEk75">Reset to E-K75 datum</button>
     <label>Junction ΔX <input id="junctionX" type="range" min="-20" max="20" step=".5" value="0"><output id="junctionXo"></output></label>
     <label>Junction ΔY <input id="junctionY" type="range" min="-10" max="10" step=".5" value="0"><output id="junctionYo"></output></label>
     <label>Junction ΔZ <input id="junctionZ" type="range" min="-10" max="25" step=".5" value="0"><output id="junctionZo"></output></label>
     <label>Section station <input id="station" type="range" min="0" max="1" step=".01" value=".35"><output id="stationO"></output></label>
-    <canvas id="kammCanvas" width="360" height="220"></canvas><div id="kammStats" class="mono"></div>
+  </section>
+  <section id="kammDesigner"><h3>Kamm-tail aerofoil tube designer</h3>
+    <div class="tool-note">Symmetric NACA parent section with closed trailing edge, truncated at λ. Geometry tool only; aerodynamic acceptance still requires CFD / validation.</div>
+    <label>Retained chord <input id="kammChord" type="number" min="1" step=".1"></label>
+    <label>Max thickness <input id="kammThickness" type="number" min="1" step=".1"></label>
+    <label>Retained λ <input id="kammLambda" type="number" min=".05" max="1" step=".01"></label>
+    <div class="button-row"><button id="kammFromStation">Use station envelope</button><button id="kammReset">Reset K75 λ0.75</button></div>
+    <canvas id="kammCanvas" width="360" height="240"></canvas>
+    <div id="kammStats" class="mono"></div>
+    <div class="button-row"><button id="exportKammDxf">Export DXF</button><button id="exportKammCsv">Export CSV</button><button id="exportKammJson">Export JSON</button></div>
   </section>
   <section><h3>Local CAD bridge</h3><label>Token <input id="bridgeToken" type="password" autocomplete="off"></label><button id="bridgeHealth">Health</button><button id="bridgeRun">Regenerate current variant</button><pre id="bridgeOut"></pre></section>
 </aside>
@@ -30,7 +39,7 @@
  <section><h3>Selection</h3><div id="selection" class="mono">Click the cyan preview or imported STEP.</div></section>
  <section><h3>Result engine</h3><label>Failure criterion <select id="criterion"><option value="tsai-wu">Tsai-Wu</option><option value="hashin">Hashin 2D</option><option value="max-stress">Max stress</option><option value="puck">Puck (gated)</option></select></label><div id="resultStatus" class="warning">UNSOLVED — load solver/ply result data.</div></section>
  <section><h3>Traceability</h3><div id="trace" class="mono"></div></section>
- <section><h3>Rules</h3><ul><li>Axes: X fore/aft · Y transverse · Z up.</li><li>Cyan geometry = live parametric preview.</li><li>Grey STEP = imported CAD reference until regeneration.</li><li>Geometry change invalidates CAD → clearance → mesh → FEA → ply stress → failure → laminate.</li><li>No synthetic FEA field is displayed as an engineering result.</li></ul></section>
+ <section><h3>Rules</h3><ul><li>Axes: X fore/aft · Y transverse · Z up.</li><li>Cyan geometry = live parametric preview.</li><li>Grey STEP = imported CAD reference until regeneration.</li><li>Geometry or section change invalidates CAD → clearance → mesh → FEA → ply stress → failure → laminate.</li><li>Kamm-tail exports are development geometry, not released aero or laminate authority.</li><li>No synthetic FEA field is displayed as an engineering result.</li></ul></section>
 </aside>
 </main>
 </body></html>

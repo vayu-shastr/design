@@ -38,3 +38,17 @@ so the actual selected localhost port and bearer token are used without copying 
 8. hashes the STEP artifacts and writes a JSON evidence record under `evidence/`.
 
 A passing Size-M closure remains **development evidence only**. It does not close all-size CAD, FEA, laminate, manufacturing, prototype or production-release gates.
+
+
+## Kamm-tail aerofoil tube designer
+
+The workbench now includes a development-only parametric Kamm-tail section designer for VAEA/K75 tube development.
+
+- Symmetric NACA 00xx parent thickness law with a closed trailing-edge parent.
+- User controls for retained chord, maximum thickness and retained-chord ratio `λ`.
+- The controlled K75 baseline is reproduced by 62 mm retained chord, 17.7 mm maximum thickness and `λ = 0.75`, yielding an 82.6667 mm parent chord and approximately 9.21 mm blunt-tail thickness.
+- Current DT station envelopes can be loaded into the designer without overwriting controlled VEDM authority.
+- Exports: closed-profile DXF polyline, CSV coordinates and traceable JSON.
+- Any custom Kamm section invalidates downstream CAD/clearance/mesh/FEA state.
+- The existing local CAD bridge is intentionally blocked for custom Kamm overrides until its regeneration contract accepts the custom profile. This prevents an exported baseline CAD model from being misrepresented as the edited tube section.
+- The designer is a geometric development tool; aerodynamic release still requires CFD and physical validation.
