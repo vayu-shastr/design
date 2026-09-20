@@ -126,6 +126,13 @@ function isExactControlledLoftOverride(i=inputs()){
     && approx(i.profile.rotationDeg,0,.0005);
 }
 
+function loftGeometryIsBridgeSafe(){
+  const li=loftInputs();
+  return li.continuity==="C2"
+    && approx(li.twistDeg,0,.0005)
+    && !li.useCurrent;
+}
+
 function isBaselineVariant(){
   const i=inputs(),g=currentSize();
   return approx(i.wheelbase,g.wheelbase_reference,.05)
@@ -136,7 +143,8 @@ function isBaselineVariant(){
     && approx(i.junctionDeltaX,0)
     && approx(i.junctionDeltaY,0)
     && approx(i.junctionDeltaZ,0)
-    && isKammBaselineForStation(i);
+    && isKammBaselineForStation(i)
+    && loftGeometryIsBridgeSafe();
 }
 
 function currentLoft(preview){
@@ -584,8 +592,8 @@ $("bridgeRun").addEventListener("click",async()=>{
   if(!token){$("bridgeOut").textContent="Bridge token required.";return;}
   const b=new VayuBridge({token});
   const i=inputs();
-  if(!isKammBaselineForStation(i)){
-    $("bridgeOut").textContent="BLOCKED — the premium tube section is a development override. The current CAD bridge regenerates the controlled K75 station profile only. Export DXF/SVG/CSV/JSON for CAD development or reset the section to the controlled K75 station before regeneration.";
+  if(!isKammBaselineForStation(i)||!loftGeometryIsBridgeSafe()){
+    $("bridgeOut").textContent="BLOCKED — current tube/loft settings are outside the existing CAD bridge contract. Reset the section to the controlled K75 station, use C2 loft preview, zero twist, and disable current-section injection before controlled CAD regeneration. OBJ/STL/JSON loft exports remain development geometry only.";
     return;
   }
   const payload={
