@@ -81,3 +81,27 @@ The workbench now includes a broader section-development environment above the o
 - Section moments are geometric properties only; they are not substitutes for composite CLT/ABD stiffness.
 - The wall/mass estimate assumes a uniform thin wall and is not ply-book mass authority.
 - Aerodynamic drag, yaw response and separation remain explicitly UNSOLVED until CFD or physical validation is linked.
+
+
+## Multi-station 3D tube loft
+
+The VAEA tube designer now includes a development-only 3D loft for the K75 down-tube outer surface.
+
+### Capabilities
+- Builds the tube between the live BB and DT/HT junction datums.
+- Uses the controlled K75 section-morph stations as section controls.
+- Resamples each closed section radially so different profile families can share a consistent ring topology.
+- Supports longitudinal LINEAR, C1 and C2 section interpolation.
+- Supports optional end twist for development studies.
+- Can inject the currently designed section at the selected station as a traceable development override.
+- Displays the loft as a separate selectable Three.js surface with optional wireframe.
+- Exports OBJ, ASCII STL and traceable JSON mesh data.
+- Reports path length, ring/triangle counts, approximate outer surface area and section-area envelope.
+
+### Continuity boundary
+C1/C2 describe the parametric interpolation used to morph discretized section rings. They are useful development smoothness controls but are **not** a CATIA/NX-style certified G1/G2 NURBS/B-rep continuity result. `cadContinuityCertified` therefore remains false until a native CAD kernel validates the regenerated surface.
+
+### Governance
+- The controlled K75 station set remains unchanged unless the user explicitly injects a development section.
+- Custom twist, current-section injection or non-default interpolation cannot be treated as a matching controlled STEP.
+- The local CAD bridge remains limited to the existing controlled K75 contract; unsupported loft geometry is blocked rather than silently substituted.
