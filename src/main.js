@@ -2,6 +2,7 @@ import "./style.css";
 import baseline from "../config/ek75-baseline.json";
 import {createState,invalidateFrom,markSolved} from "./engines/state.js";
 import {derivedGeometry,k75SectionAt} from "./engines/geometry.js";
+import {buildKammTailProfile,kammProfileToCsv,kammProfileToDxf,kammProfileToJson} from "./engines/kammtail.js";
 import {computePreviewGeometry} from "./engines/preview-geometry.js";
 import {StepViewer} from "./viewer/step-viewer.js";
 import {VayuBridge} from "./integrations/bridge-client.js";
@@ -41,6 +42,7 @@ function loadSize(s){
   $("junctionX").value=0;
   $("junctionY").value=0;
   $("junctionZ").value=0;
+  seedKammFromStation({resetLambda:true});
   geometryChanged("size/baseline reset");
 }
 
@@ -58,11 +60,23 @@ function inputs(){
     junctionDeltaX:+$("junctionX").value,
     junctionDeltaY:+$("junctionY").value,
     junctionDeltaZ:+$("junctionZ").value,
-    station:+$("station").value
+    station:+$("station").value,
+    kamm:{
+      retainedChord:+$("kammChord").value,
+      maxThickness:+$("kammThickness").value,
+      lambda:+$("kammLambda").value
+    }
   };
 }
 
 function approx(a,b,tol=.001){return Math.abs(Number(a)-Number(b))<=tol;}
+
+function isKammBaselineForStation(i=inputs()){
+  const k=k75SectionAt(baseline,i.station);
+  return approx(i.kamm.retainedChord,k.length,.05)
+    && approx(i.kamm.maxThickness,k.thickness,.05)
+    && approx(i.kamm.lambda,baseline.k75.lambda,.0005);
+}
 
 function isBaselineVariant(){
   const i=inputs(),g=currentSize();
@@ -73,7 +87,8 @@ function isBaselineVariant(){
     && approx(i.forkOffset,g.fork_offset,.05)
     && approx(i.junctionDeltaX,0)
     && approx(i.junctionDeltaY,0)
-    && approx(i.junctionDeltaZ,0);
+    && approx(i.junctionDeltaZ,0)
+    && isKammBaselineForStation(i);
 }
 
 function updateVisualPreview(){
@@ -110,34 +125,119 @@ function renderMetrics(){
     <article><b>DT/HT datum</b><strong>E-K75 + Δ</strong><small>ΔX ${i.junctionDeltaX.toFixed(1)} · ΔY ${i.junctionDeltaY.toFixed(1)} · ΔZ ${i.junctionDeltaZ.toFixed(1)} mm</small></article>`;
 }
 
+function seedKammFromStation({resetLambda=false}={}){
+  const k=k75SectionAt(baseline,+$("station").value);
+  $("kammChord").value=k.length.toFixed(2);
+  $("kammThickness").value=k.thickness.toFixed(2);
+  if(resetLambda)$("kammLambda").value=baseline.k75.lambda.toFixed(2);
+}
+
+function currentKammProfile(){
+  const i=inputs();
+  return buildKammTailProfile({
+    retainedChord:i.kamm.retainedChord,
+    maxThickness:i.kamm.maxThickness,
+    lambda:i.kamm.lambda,
+    samples:120
+  });
+}
+
+function drawProfile(ctx,profile,{stroke="#5ad4ff",dash=[],lineWidth=2,fill=null,parentChord=profile.parentChord,maxThickness=profile.computedMaxThickness}={}){
+  const w=ctx.canvas.width,h=ctx.canvas.height,padX=24,padY=24;
+  const scale=Math.min((w-padX*2)/Math.max(parentChord,1),(h-padY*2)/Math.max(maxThickness*1.45,1));
+  const ox=padX,oy=h/2;
+  ctx.save();
+  ctx.setLineDash(dash);
+  ctx.lineWidth=lineWidth;
+  ctx.strokeStyle=stroke;
+  if(fill)ctx.fillStyle=fill;
+  ctx.beginPath();
+  profile.points.forEach((p,idx)=>{
+    const x=ox+p.x*scale,y=oy-p.y*scale;
+    if(idx===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  });
+  ctx.closePath();
+  if(fill)ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  return {scale,ox,oy};
+}
+
 function renderKamm(){
-  const ctx=$("kammCanvas").getContext("2d"),s=+$("station").value,k=k75SectionAt(baseline,s);
   $("junctionXo").value=(+$("junctionX").value).toFixed(1)+" mm";
   $("junctionYo").value=(+$("junctionY").value).toFixed(1)+" mm";
   $("junctionZo").value=(+$("junctionZ").value).toFixed(1)+" mm";
-  $("stationO").value=Math.round(s*100)+"%";
-  ctx.clearRect(0,0,360,220);
-  ctx.save();
-  ctx.translate(38,110);
-  const scale=3.2,pc=baseline.k75.parent_chord_mm*scale,pt=k.thickness*scale,L=k.length*scale;
-  ctx.strokeStyle="#526578";ctx.setLineDash([5,5]);ctx.beginPath();ctx.ellipse(pc/2,0,pc/2,pt/2,0,0,Math.PI*2);ctx.stroke();
-  ctx.setLineDash([]);ctx.strokeStyle="#5ad4ff";ctx.lineWidth=2.5;ctx.beginPath();
-  const xCut=Math.min(L,pc);
-  for(let x=0;x<=xCut;x+=2){
-    const xn=(x-pc/2)/(pc/2),y=(pt/2)*Math.sqrt(Math.max(0,1-xn*xn));
-    if(x===0)ctx.moveTo(x,-y);else ctx.lineTo(x,-y);
+  const station=+$("station").value;
+  $("stationO").value=Math.round(station*100)+"%";
+  const ctx=$("kammCanvas").getContext("2d");
+  ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+
+  try{
+    const p=currentKammProfile();
+    const parent=buildKammTailProfile({
+      retainedChord:p.parentChord,
+      maxThickness:p.maxThicknessInput,
+      lambda:1,
+      samples:160
+    });
+    ctx.save();
+    ctx.strokeStyle="#243746";
+    ctx.lineWidth=1;
+    ctx.beginPath();
+    ctx.moveTo(18,ctx.canvas.height/2);
+    ctx.lineTo(ctx.canvas.width-18,ctx.canvas.height/2);
+    ctx.stroke();
+    ctx.restore();
+
+    const map=drawProfile(ctx,parent,{stroke:"#526578",dash:[5,5],lineWidth:1.2,parentChord:p.parentChord,maxThickness:parent.computedMaxThickness});
+    drawProfile(ctx,p,{stroke:"#5ad4ff",lineWidth:2.4,fill:"rgba(90,212,255,.08)",parentChord:p.parentChord,maxThickness:parent.computedMaxThickness});
+    const tailHalf=p.tailThickness/2;
+    ctx.save();
+    ctx.strokeStyle="#ffcc66";
+    ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(map.ox+p.retainedChord*map.scale,map.oy-tailHalf*map.scale);
+    ctx.lineTo(map.ox+p.retainedChord*map.scale,map.oy+tailHalf*map.scale);
+    ctx.stroke();
+    ctx.restore();
+
+    const k=k75SectionAt(baseline,station);
+    $("kammStats").textContent=
+      `station ${(station*100).toFixed(0)}% | authority envelope ${k.length.toFixed(1)} × ${k.thickness.toFixed(1)} mm | relief ${k.relief.toFixed(2)} mm\n`+
+      `designer retained ${p.retainedChord.toFixed(2)} × ${p.maxThicknessInput.toFixed(2)} mm | parent chord ${p.parentChord.toFixed(3)} mm | λ ${p.lambda.toFixed(3)}\n`+
+      `t/c ${(p.thicknessRatio*100).toFixed(2)}% | tail ${p.tailThickness.toFixed(2)} mm | tail/t ${(p.tailThicknessRatio*100).toFixed(1)}%\n`+
+      `section area ${p.area.toFixed(1)} mm² | perimeter ${p.perimeter.toFixed(1)} mm | centroid X ${p.centroid.x.toFixed(2)} mm\n`+
+      `controlled K75 station match: ${isKammBaselineForStation()?"YES":"NO — DEVELOPMENT OVERRIDE"}`;
+  }catch(err){
+    $("kammStats").textContent="PROFILE INVALID — "+err.message;
   }
-  for(let x=xCut;x>=0;x-=2){
-    const xn=(x-pc/2)/(pc/2),y=(pt/2)*Math.sqrt(Math.max(0,1-xn*xn));
-    ctx.lineTo(x,y);
-  }
-  ctx.closePath();ctx.stroke();ctx.strokeStyle="#ffcc66";ctx.beginPath();ctx.moveTo(xCut,-pt/2);ctx.lineTo(xCut,pt/2);ctx.stroke();ctx.restore();
-  $("kammStats").textContent=`station ${(s*100).toFixed(0)}% | envelope ${k.length.toFixed(1)} × ${k.thickness.toFixed(1)} mm | λ ${k.lambda.toFixed(2)} | local wheel relief ${k.relief.toFixed(2)} mm\nparent chord ${baseline.k75.parent_chord_mm.toFixed(3)} mm | tail ${baseline.k75.tail_mm.toFixed(2)} mm`;
+}
+
+function downloadText(filename,content,type="text/plain"){
+  const blob=new Blob([content],{type});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),0);
+}
+
+function kammExportMeta(){
+  return {
+    configuration:baseline.configuration_id,
+    size,
+    station:+$("station").value,
+    status:"DEVELOPMENT_NOT_RELEASED",
+    authority_match:isKammBaselineForStation()
+  };
 }
 
 function renderTrace(){
   const i=inputs();
-  $("trace").textContent=`BASELINE: ${baseline.configuration_id}\nAXES: X fore/aft · Y transverse · Z up\nDT/HT shifted E-K75 junction = datum zero\nCURRENT: ΔX ${i.junctionDeltaX.toFixed(1)} / ΔY ${i.junctionDeltaY.toFixed(1)} / ΔZ ${i.junctionDeltaZ.toFixed(1)} mm\nVISUAL: cyan = live preview; grey = STEP reference\nRESULT FIELD: ${resultPayload?.field||"UNSOLVED"}`;
+  $("trace").textContent=`BASELINE: ${baseline.configuration_id}\nAXES: X fore/aft · Y transverse · Z up\nDT/HT shifted E-K75 junction = datum zero\nCURRENT: ΔX ${i.junctionDeltaX.toFixed(1)} / ΔY ${i.junctionDeltaY.toFixed(1)} / ΔZ ${i.junctionDeltaZ.toFixed(1)} mm\nKAMM: ${i.kamm.retainedChord.toFixed(2)} × ${i.kamm.maxThickness.toFixed(2)} mm · λ ${i.kamm.lambda.toFixed(3)} · ${isKammBaselineForStation(i)?"CONTROLLED STATION MATCH":"DEVELOPMENT OVERRIDE"}\nVISUAL: cyan = live preview; grey = STEP reference\nRESULT FIELD: ${resultPayload?.field||"UNSOLVED"}`;
 }
 
 function renderPreviewBadge(){
@@ -156,11 +256,42 @@ function render(){
 }
 
 $("size").addEventListener("change",e=>loadSize(e.target.value));
-["tyreW","tyreH","wheelbase","chainstay","seatstay","bbDrop","crank","offset","junctionX","junctionY","junctionZ","station"].forEach(id=>{
+["tyreW","tyreH","wheelbase","chainstay","seatstay","bbDrop","crank","offset","junctionX","junctionY","junctionZ","station","kammChord","kammThickness","kammLambda"].forEach(id=>{
   $(id).addEventListener("input",()=>geometryChanged(id+" changed"));
 });
 
 $("resetEk75").addEventListener("click",()=>loadSize(size));
+
+$("kammFromStation").addEventListener("click",()=>{
+  seedKammFromStation({resetLambda:false});
+  geometryChanged("Kamm designer loaded current station envelope");
+});
+
+$("kammReset").addEventListener("click",()=>{
+  seedKammFromStation({resetLambda:true});
+  geometryChanged("Kamm designer reset to controlled K75 station");
+});
+
+$("exportKammDxf").addEventListener("click",()=>{
+  try{
+    const p=currentKammProfile();
+    downloadText(`VELOXIS_KAMM_${size}_S${Math.round(inputs().station*100)}.dxf`,kammProfileToDxf(p),"application/dxf");
+  }catch(e){alert("Kamm export blocked: "+e.message);}
+});
+
+$("exportKammCsv").addEventListener("click",()=>{
+  try{
+    const p=currentKammProfile();
+    downloadText(`VELOXIS_KAMM_${size}_S${Math.round(inputs().station*100)}.csv`,kammProfileToCsv(p),"text/csv");
+  }catch(e){alert("Kamm export blocked: "+e.message);}
+});
+
+$("exportKammJson").addEventListener("click",()=>{
+  try{
+    const p=currentKammProfile();
+    downloadText(`VELOXIS_KAMM_${size}_S${Math.round(inputs().station*100)}.json`,kammProfileToJson(p,kammExportMeta()),"application/json");
+  }catch(e){alert("Kamm export blocked: "+e.message);}
+});
 
 document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("click",()=>viewer.setView(btn.dataset.view)));
 
@@ -220,6 +351,10 @@ $("bridgeRun").addEventListener("click",async()=>{
   if(!token){$("bridgeOut").textContent="Bridge token required.";return;}
   const b=new VayuBridge({token});
   const i=inputs();
+  if(!isKammBaselineForStation(i)){
+    $("bridgeOut").textContent="BLOCKED — custom Kamm-tail section is a development override. The current CAD bridge regenerates the controlled K75 station profile only. Export DXF/CSV/JSON for CAD development or reset the section to the controlled station before regeneration.";
+    return;
+  }
   const payload={
     configuration:"R539-EK75",
     size,
