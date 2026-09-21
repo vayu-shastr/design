@@ -34,12 +34,18 @@
     <button class="stage-tab" data-stage="laminate"><span>5.</span> LAMINATE</button>
     <button class="stage-tab" data-stage="manufacturing"><span>6.</span> MANUFACTURING</button>
     <button class="stage-tab" data-stage="validation"><span>7.</span> VALIDATION</button>
-    <div class="menu-strip"><span>FILE</span><span>VIEW</span><span>TOOLS</span><span>SETTINGS</span><span>HELP</span></div>
+    <div class="menu-strip">
+      <button type="button" data-menu="file">FILE</button>
+      <button type="button" data-menu="view">VIEW</button>
+      <button type="button" data-menu="tools">TOOLS</button>
+      <button type="button" data-menu="settings">SETTINGS</button>
+      <button type="button" data-menu="help">HELP</button>
+    </div>
   </nav>
 
   <main class="dashboard-shell">
     <aside id="controls" class="left-rail">
-      <section class="panel compact-panel">
+      <section id="geometryPanel" class="panel compact-panel">
         <div class="panel-head"><h3>Geometry Controls</h3><span class="panel-kicker">VEDM governed</span></div>
         <label>Size <select id="size"></select></label>
         <label>Tyre width <input id="tyreW" type="number" step=".5"></label>
@@ -50,9 +56,10 @@
         <label>BB drop <input id="bbDrop" type="number" step=".1"></label>
         <label>Crank <input id="crank" type="number" step=".5"></label>
         <label>Fork offset <input id="offset" type="number" step=".1"></label>
+        <label>Head angle <input id="headAngle" type="number" min="60" max="80" step=".1"></label>
       </section>
 
-      <section class="panel compact-panel">
+      <section id="datumPanel" class="panel compact-panel">
         <div class="panel-head"><h3>E-K75 DT/HT Station</h3><span class="panel-kicker">datum control</span></div>
         <button id="resetEk75" class="wide-button">Reset to E-K75 datum</button>
         <label class="range-row"><span>Junction ΔX</span><input id="junctionX" type="range" min="-20" max="20" step=".5" value="0"><output id="junctionXo"></output></label>
@@ -149,18 +156,18 @@
       <div id="metrics" class="metric-strip"></div>
 
       <div class="lower-diagnostics">
-        <section class="diagnostic-card">
+        <section id="clearanceCard" class="diagnostic-card">
           <div class="diag-head">Clearance Envelope</div>
           <div class="diag-value unsolved">UNSOLVED</div>
           <div class="diag-caption">Exact tyre / DT / crown clearance requires matching CAD or clearance result.</div>
           <div class="gate-line"><span>Minimum gate</span><b>7 mm</b></div>
           <div class="gate-line"><span>Preferred</span><b>10–12 mm</b></div>
         </section>
-        <section class="diagnostic-card">
+        <section id="sectionCard" class="diagnostic-card">
           <div class="diag-head">Tube Cross-Section</div>
           <div id="dashboardSectionSummary" class="mono diag-mono">Live section properties are shown in the engineering panel.</div>
         </section>
-        <section class="diagnostic-card consequence-summary">
+        <section id="consequenceCard" class="diagnostic-card consequence-summary">
           <div class="diag-head">Design Change → Consequence</div>
           <div class="consequence-chain">
             <span>Geometry</span><i>→</i><span>Clearance</span><i>→</i><span>Mesh</span><i>→</i><span>FEA</span><i>→</i><span>Ply Stress</span><i>→</i><span>Failure</span><i>→</i><span>Laminate</span>
@@ -197,7 +204,7 @@
         <button class="analysis-tab" data-panel="validation">VALIDATION</button>
       </div>
 
-      <section class="panel result-overview">
+      <section id="structurePanel" class="panel result-overview" data-analysis-view="structure">
         <div class="panel-head"><h3>Analysis Result Matrix</h3><span class="panel-kicker">solver governed</span></div>
         <div class="result-matrix">
           <div class="result-tile"><b>σ₁</b><span>NO DATA</span><small>Load solver result JSON</small></div>
@@ -207,28 +214,33 @@
         </div>
       </section>
 
-      <section class="panel">
+      <section id="selectionPanel" class="panel" data-analysis-view="structure clearance">
         <div class="panel-head"><h3>Selection</h3></div>
         <div id="selection" class="mono">Click the cyan preview or imported STEP.</div>
       </section>
 
-      <section class="panel">
+      <section id="tubeEngineeringPanel" class="panel" data-analysis-view="structure laminate">
         <div class="panel-head"><h3>Tube Engineering Panel</h3></div>
         <div id="tubeEngineering" class="mono"></div>
       </section>
 
-      <section class="panel">
+      <section id="resultEnginePanel" class="panel" data-analysis-view="structure laminate">
         <div class="panel-head"><h3>Result Engine</h3></div>
         <label>Failure criterion <select id="criterion"><option value="tsai-wu">Tsai-Wu</option><option value="hashin">Hashin 2D</option><option value="max-stress">Max stress</option><option value="puck">Puck (gated)</option></select></label>
         <div id="resultStatus" class="warning">UNSOLVED — load solver/ply result data.</div>
       </section>
 
-      <section class="panel">
+      <section id="clearanceAnalysisPanel" class="panel" data-analysis-view="clearance">
+        <div class="panel-head"><h3>Clearance Analysis</h3><span class="panel-kicker">geometry gated</span></div>
+        <div id="clearanceAnalysis" class="mono">Exact surface clearance requires matching CAD/clearance evidence.</div>
+      </section>
+
+      <section id="tracePanel" class="panel" data-analysis-view="structure laminate clearance validation">
         <div class="panel-head"><h3>Traceability</h3></div>
         <div id="trace" class="mono"></div>
       </section>
 
-      <section class="panel authority-panel">
+      <section id="validationPanel" class="panel authority-panel" data-analysis-view="validation">
         <div class="panel-head"><h3>Design Baseline & Status</h3></div>
         <div class="authority-grid">
           <div class="authority-card"><span>Rev 5.3.8</span><b>CONTROLLED REFERENCE</b><small>VEDM authority retained</small></div>
@@ -237,7 +249,7 @@
         <div class="governance-warning">FEA, ply and failure results require validated material data and exact geometry provenance. Development results are not release authority.</div>
       </section>
 
-      <section class="panel bridge-panel">
+      <section id="manufacturingPanel" class="panel bridge-panel" data-analysis-view="structure laminate clearance validation">
         <div class="panel-head"><h3>Local CAD Bridge</h3></div>
         <label>Token <input id="bridgeToken" type="password" autocomplete="off"></label>
         <div class="studio-actions"><button id="bridgeHealth">Health</button><button id="bridgeRun">Regenerate current variant</button></div>

@@ -15,10 +15,14 @@ export function computePreviewGeometry({size,inputs}){
   const bb={x:rearCentreX,y:0,z:wheelRadius-inputs.bbDrop};
   const front={x:inputs.wheelbase,y:0,z:wheelRadius};
 
-  const ha=d2r(size.ha),sa=d2r(size.sa);
+  const haDeg=Number(inputs.headAngleDeg??size.ha);
+  const ha=d2r(haDeg),sa=d2r(size.sa);
   const headTop={x:bb.x+size.reach,y:0,z:bb.z+size.stack};
+  // Bicycle head angle is measured from the ground. With +X forward and +Z up,
+  // the head tube must lean rearward as it rises: the lower end is therefore
+  // forward (+X) of the upper end.
   const headBottom={
-    x:headTop.x-size.ht*Math.cos(ha),
+    x:headTop.x+size.ht*Math.cos(ha),
     y:0,
     z:headTop.z-size.ht*Math.sin(ha)
   };
@@ -76,6 +80,7 @@ export function computePreviewGeometry({size,inputs}){
       seatstay:inputs.seatstay,
       crank:inputs.crankLength,
       forkOffset:inputs.forkOffset,
+      headAngleDeg:haDeg,
       junctionDeltaX:inputs.junctionDeltaX||0,
       junctionDeltaY:inputs.junctionDeltaY||0,
       junctionDeltaZ:inputs.junctionDeltaZ||0
