@@ -8,6 +8,7 @@ import {
   TUBE_PROFILE_PRESETS
 } from "./engines/tube-profile.js";
 import {buildK75Loft,loftToObj,loftToStl,loftToJson} from "./engines/tube-loft.js";
+import {buildVaeaFrameSurfaces} from "./engines/frame-surfaces.js";
 import {computePreviewGeometry} from "./engines/preview-geometry.js";
 import {StepViewer} from "./viewer/step-viewer.js";
 import {VayuBridge} from "./integrations/bridge-client.js";
@@ -20,11 +21,14 @@ let stepLoaded=false;
 let compareA=null;
 let compareB=null;
 let latestLoft=null;
+let latestFrameSurfaceModel=null;
+let activeFrameMember="DOWN_TUBE";
 let loftError=null;
 
 const viewer=new StepViewer($("viewport"),{
   onSelect:sel=>{
     $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\n\nClick another component to change selection.`;
+    if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.name);
   }
 });
 
@@ -147,14 +151,18 @@ function isBaselineVariant(){
     && loftGeometryIsBridgeSafe();
 }
 
-function currentLoft(preview){
-  const i=inputs();
-  const li=loftInputs();
-  const override=li.useCurrent?{
+function currentDownTubeOverride(i=inputs(),li=loftInputs()){
+  return li.useCurrent?{
     station:i.station,
     profile:currentTubeProfile(),
     authorityMatch:isExactControlledLoftOverride(i)
   }:null;
+}
+
+function currentLoft(preview){
+  const i=inputs();
+  const li=loftInputs();
+  const override=currentDownTubeOverride(i,li);
   return buildK75Loft({
     baseline,
     start:preview.nodes.bb,
@@ -173,17 +181,36 @@ function updateVisualPreview(){
   viewer.updatePreview(preview,{
     dirty:state.cad.status!=="SOLVED",
     tyreHeight:i.tyre.inflatedHeight,
-    tyreWidth:i.tyre.inflatedWidth
+    tyreWidth:i.tyre.inflatedWidth,
+    showSkeleton:false
   });
   const li=loftInputs();
   try{
+    const override=currentDownTubeOverride(i,li);
     latestLoft=currentLoft(preview);
+    latestFrameSurfaceModel=buildVaeaFrameSurfaces({
+      baseline,
+      preview,
+      downTubeOverride:override,
+      continuity:li.continuity,
+      downTubeRingCount:li.ringCount,
+      downTubePoints:li.pointsPerRing,
+      downTubeTwistDeg:li.twistDeg
+    });
     loftError=null;
-    viewer.updateLoft(latestLoft,{visible:li.enabled,wireframe:li.wireframe,opacity:.46});
+    viewer.clearLoft();
+    viewer.updateFrameSurfaces(latestFrameSurfaceModel,{
+      visible:li.enabled,
+      wireframe:li.wireframe,
+      opacity:.91
+    });
+    viewer.highlightFrameMember(activeFrameMember);
   }catch(err){
     latestLoft=null;
+    latestFrameSurfaceModel=null;
     loftError=err;
     viewer.clearLoft();
+    viewer.clearFrameSurfaces();
   }
 }
 
@@ -400,6 +427,7 @@ function renderLoftStats(){
     `morph ${l.continuity} (order ${l.continuityOrder}) · twist ${l.twistDeg.toFixed(1)}° · surface ${l.surfaceAreaMm2.toFixed(0)} mm²\n`+
     `section area ${l.sectionEnvelope.minAreaMm2.toFixed(1)} → ${l.sectionEnvelope.maxAreaMm2.toFixed(1)} mm²\n`+
     `controls ${l.controls.length} · authority ${l.authorityMatch?"CONTROLLED STATION SET":"DEVELOPMENT OVERRIDE"}\n`+
+    `frame surfaces ${latestFrameSurfaceModel?.surfaces?.length??0} members · active ${activeFrameMember}\n`+
     `CAD G1/G2 certification: NO — development parametric mesh only`;
 }
 
@@ -413,7 +441,7 @@ function renderTrace(){
     `TUBE: ${familyLabel(i.profile.family)} · ${i.profile.chord.toFixed(2)} × ${i.profile.thickness.toFixed(2)} mm · rot ${i.profile.rotationDeg.toFixed(2)}°\n`+
     `AUTHORITY: ${isKammBaselineForStation(i)?"CONTROLLED K75 STATION MATCH":"DEVELOPMENT OVERRIDE"}\n`+
     `LOFT: ${latestLoft?latestLoft.continuity+" · "+(latestLoft.authorityMatch?"CONTROLLED":"DEVELOPMENT"):"INVALID/UNAVAILABLE"}\n`+
-    `VISUAL: cyan = live preview; grey = STEP reference\n`+
+    `VISUAL: VAEA surfaces = live development geometry; grey = STEP reference\n`+
     `RESULT FIELD: ${resultPayload?.field||"UNSOLVED"}`;
 }
 
@@ -655,6 +683,11 @@ $("bridgeRun").addEventListener("click",async()=>{
   }
 });
 
+function syncMemberSelection(id){
+  activeFrameMember=id;
+  document.querySelectorAll(".member-tab").forEach(btn=>btn.classList.toggle("active",btn.dataset.member===id));
+}
+
 function setupDashboardShell(){
   document.querySelectorAll(".stage-tab").forEach(btn=>{
     btn.addEventListener("click",()=>{
@@ -669,6 +702,12 @@ function setupDashboardShell(){
     btn.addEventListener("click",()=>{
       document.querySelectorAll(".analysis-tab").forEach(x=>x.classList.remove("active"));
       btn.classList.add("active");
+    });
+  });
+  document.querySelectorAll(".member-tab").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      syncMemberSelection(btn.dataset.member);
+      viewer.highlightFrameMember(btn.dataset.member);
     });
   });
 }
