@@ -315,7 +315,7 @@ export class StepViewer{
 
   updatePreview(preview,{dirty=true,tyreHeight=35,tyreWidth=35,showSkeleton=false}={}){
     this.clearPreview();
-    const cyan=new THREE.MeshStandardMaterial({color:0x35c8ff,metalness:.05,roughness:.45,transparent:true,opacity:.72});
+    const cyan=new THREE.MeshStandardMaterial({color:0x35c8ff,metalness:.04,roughness:.5,transparent:true,opacity:showSkeleton?.68:.28});
     const accent=new THREE.MeshStandardMaterial({color:0xffc857,metalness:.05,roughness:.45,transparent:true,opacity:.9});
 
     if(showSkeleton){
@@ -385,10 +385,10 @@ export class StepViewer{
     const span=Math.max(size.x,size.y,size.z,600);
     this.controls.target.copy(center);
     this.camera.up.set(0,0,1);
-    if(name==="SIDE")this.camera.position.set(center.x,center.y-span*2.1,center.z);
-    else if(name==="TOP"){this.camera.position.set(center.x,center.y,center.z+span*2.1);this.camera.up.set(0,1,0);}
-    else if(name==="FRONT")this.camera.position.set(center.x+span*2.1,center.y,center.z);
-    else this.camera.position.set(center.x+span*1.25,center.y-span*1.35,center.z+span*.9);
+    if(name==="SIDE")this.camera.position.set(center.x,center.y-span*1.58,center.z);
+    else if(name==="TOP"){this.camera.position.set(center.x,center.y,center.z+span*1.72);this.camera.up.set(0,1,0);}
+    else if(name==="FRONT")this.camera.position.set(center.x+span*1.72,center.y,center.z);
+    else this.camera.position.set(center.x+span*.95,center.y-span*1.05,center.z+span*.72);
     this.camera.near=Math.max(.1,span/5000);
     this.camera.far=span*20;
     this.camera.updateProjectionMatrix();
