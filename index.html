@@ -68,6 +68,31 @@
         <label class="range-row"><span>Section station</span><input id="station" type="range" min="0" max="1" step=".01" value=".35"><output id="stationO"></output></label>
       </section>
 
+      <section id="datumStudio" class="panel compact-panel">
+        <div class="panel-head"><h3>Datum Studio</h3><span class="panel-kicker">development override</span></div>
+        <div class="tool-note">Select a datum and apply local X/Y/Z offsets. Datum edits change connected live surfaces and invalidate downstream evidence; they do not rewrite VEDM authority.</div>
+        <label>Datum <select id="datumSelect"></select></label>
+        <label>ΔX <input id="datumX" type="number" step=".5" value="0"></label>
+        <label>ΔY <input id="datumY" type="number" step=".5" value="0"></label>
+        <label>ΔZ <input id="datumZ" type="number" step=".5" value="0"></label>
+        <div class="studio-actions"><button id="datumReset">Reset selected</button><button id="datumResetAll">Reset all datums</button></div>
+        <div id="datumReadout" class="mono compare-box">Select a datum.</div>
+
+        <div class="panel-subtitle">VAEA DSS+ Seatstay</div>
+        <label>Seatstay drop <input id="seatstayDrop" type="number" min="0" max="160" step="1" value="0"></label>
+        <div id="dssStatus" class="architecture-status">UNFROZEN · 0 mm · conventional top attachment</div>
+      </section>
+
+      <section id="architecturePanel" class="panel compact-panel">
+        <div class="panel-head"><h3>VAEA Architecture</h3><span class="panel-kicker">development map</span></div>
+        <div class="architecture-grid">
+          <div><b>DT</b><span>K75 / KVF ~3.5:1</span><small>controlled station family</small></div>
+          <div><b>TT</b><span>3.2:1 aero</span><small>development surface</small></div>
+          <div><b>ST</b><span>3.0:1 KVF</span><small>development surface</small></div>
+          <div><b>DSS+</b><span>Dropped seatstay</span><small>drop dimension unfrozen</small></div>
+        </div>
+      </section>
+
       <section id="tubeDesigner" class="panel studio-panel">
         <div class="panel-head"><h3>VAEA Tube Shape Studio</h3><span class="panel-kicker">premium</span></div>
         <div class="tool-note">Parametric Kamm / ellipse / superellipse development. CFD and laminate acceptance remain solver-gated.</div>
