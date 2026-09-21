@@ -64,6 +64,16 @@
       <section id="tubeDesigner" class="panel studio-panel">
         <div class="panel-head"><h3>VAEA Tube Shape Studio</h3><span class="panel-kicker">premium</span></div>
         <div class="tool-note">Parametric Kamm / ellipse / superellipse development. CFD and laminate acceptance remain solver-gated.</div>
+        <div class="member-selector" aria-label="Frame member selector">
+          <button class="member-tab active" data-member="DOWN_TUBE">Down Tube</button>
+          <button class="member-tab" data-member="TOP_TUBE">Top Tube</button>
+          <button class="member-tab" data-member="SEAT_TUBE">Seat Tube</button>
+          <button class="member-tab" data-member="HEAD_TUBE">Head Tube</button>
+          <button class="member-tab" data-member="CHAINSTAY_L">Chainstay</button>
+          <button class="member-tab" data-member="SEATSTAY_L">Seatstay</button>
+          <button class="member-tab" data-member="FORK_BLADE_L">Fork</button>
+        </div>
+        <div class="surface-note">Down tube = controlled K75 surface when settings match authority. Other members = development visualization surfaces until separately governed by VEDM.</div>
         <label>Preset <select id="profilePreset"></select></label>
         <label>Profile family <select id="profileFamily"><option value="KAMM_NACA">Kamm-tail / NACA parent</option><option value="ELLIPSE">Ellipse</option><option value="SUPERELLIPSE">Superellipse</option></select></label>
         <label>Chord / length <input id="kammChord" type="number" min="1" step=".1"></label>
@@ -101,8 +111,8 @@
         <button id="exportStationSweep" class="wide-button">Export controlled K75 station sweep</button>
 
         <div class="loft-panel">
-          <div class="panel-subtitle">Multi-Station 3D Loft</div>
-          <label class="check-label"><span>Show loft surface</span><input id="loftEnabled" type="checkbox" checked></label>
+          <div class="panel-subtitle">Multi-Station 3D Surface Control</div>
+          <label class="check-label"><span>Show VAEA frame surfaces</span><input id="loftEnabled" type="checkbox" checked></label>
           <label>Continuity <select id="loftContinuity"><option value="LINEAR">Linear / G0</option><option value="C1">Smooth C1 / G1-style</option><option value="C2" selected>Smooth C2 / G2-style</option></select></label>
           <label>Longitudinal rings <input id="loftRings" type="number" min="3" max="240" step="2" value="41"></label>
           <label>Section points <input id="loftPoints" type="number" min="24" max="240" step="8" value="72"></label>
