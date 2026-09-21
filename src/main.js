@@ -160,7 +160,8 @@ function loftGeometryIsBridgeSafe(){
     && approx(li.twistDeg,0,.0005)
     && !li.useCurrent
     && !hasDatumOverrides()
-    && approx(+$("seatstayDrop").value,0,.0005);
+    && approx(+$("seatstayDrop").value,0,.0005)
+    && approx(+$("headAngle").value,currentSize().ha,.05);
 }
 
 function isBaselineVariant(){
@@ -766,7 +767,7 @@ $("bridgeRun").addEventListener("click",async()=>{
   const b=new VayuBridge({token});
   const i=inputs();
   if(!isKammBaselineForStation(i)||!loftGeometryIsBridgeSafe()){
-    $("bridgeOut").textContent="BLOCKED — current tube/loft settings are outside the existing CAD bridge contract. Reset the section to the controlled K75 station, use C2 loft preview, zero twist, and disable current-section injection before controlled CAD regeneration. OBJ/STL/JSON loft exports remain development geometry only.";
+    $("bridgeOut").textContent="BLOCKED — current geometry is outside the existing CAD bridge contract. Reset Head Angle to the size baseline, clear all Datum Studio offsets, set DSS+ drop to 0 mm, reset the controlled K75 section, use C2 loft preview, zero twist, and disable current-section injection before controlled CAD regeneration. Development OBJ/STL/JSON exports remain available.";
     return;
   }
   const payload={
