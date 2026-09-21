@@ -266,3 +266,11 @@ summary{cursor:pointer;font-size:9px;color:#83a9c0;text-transform:uppercase;lett
   border-color:#4cc9f4!important;
   box-shadow:0 0 0 1px rgba(76,201,244,.22),0 0 18px rgba(76,201,244,.12)!important;
 }
+
+.architecture-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.architecture-grid>div{padding:7px;border:1px solid #27485b;background:#081620;border-radius:3px}
+.architecture-grid b{display:block;color:#65d3ff;font-size:10px}
+.architecture-grid span{display:block;margin-top:3px;color:#d4eaf6;font-size:9px}
+.architecture-grid small{display:block;margin-top:3px;color:#6f8d9f;font-size:7px;line-height:1.3}
+.architecture-status{margin-top:6px;padding:7px;border:1px solid #6e5725;background:#211b0f;color:#e1bd62;font-size:8px;line-height:1.4}
+#datumStudio .compare-box{min-height:58px}
