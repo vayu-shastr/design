@@ -32,6 +32,13 @@ const viewer=new StepViewer($("viewport"),{
   onSelect:sel=>{
     $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\n\nClick another component to change selection.`;
     if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.name);
+    if(sel.kind==="DATUM_POINT"&&sel.datumKey){
+      selectedDatum=sel.datumKey;
+      $("datumSelect").value=selectedDatum;
+      syncDatumInputs();
+      renderDatumStudio();
+      focusPanel("datumStudio");
+    }
   }
 });
 
