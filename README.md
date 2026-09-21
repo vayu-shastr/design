@@ -105,3 +105,36 @@ C1/C2 describe the parametric interpolation used to morph discretized section ri
 - The controlled K75 station set remains unchanged unless the user explicitly injects a development section.
 - Custom twist, current-section injection or non-default interpolation cannot be treated as a matching controlled STEP.
 - The local CAD bridge remains limited to the existing controlled K75 contract; unsupported loft geometry is blocked rather than silently substituted.
+
+
+## Datum Studio + VAEA DSS+ architecture
+
+The workbench now supports direct development editing of major frame datums without silently changing controlled VEDM authority.
+
+### Editable datums
+- Rear axle
+- Front axle
+- BB centre
+- Seat-tube top
+- Head-tube top
+- Head-tube lower
+- DSS+ seatstay attachment
+- Fork development control
+
+Each datum accepts local X/Y/Z offsets. Datums are also rendered as clickable 3D markers in the live viewport. Any non-zero datum offset is a development override and invalidates downstream CAD / clearance / mesh / FEA / ply-stress / failure / laminate evidence.
+
+### DSS+ dropped seatstay
+The seatstay surface now terminates at a dedicated seatstay-attachment datum rather than always using the seat-tube top. The drop is defined along the live seat-tube axis.
+
+The current VEDM baseline does not contain a frozen DSS+ drop dimension, so:
+- 0 mm remains the neutral/unfrozen baseline.
+- Any positive drop is explicitly DEVELOPMENT / UNFROZEN.
+- The local CAD bridge blocks DSS+ development overrides until its command contract explicitly supports them.
+
+### VAEA development architecture map
+- DT: controlled K75 / KVF family, approximately 3.5:1 at the governing K75 station.
+- TT: 3.2:1 aero development surface.
+- ST: 3.0:1 KVF development surface.
+- DSS+: dropped-seatstay development architecture.
+
+Only the controlled K75 down-tube station family is treated as controlled surface authority in this workbench. TT, ST and DSS+ remain development surfaces pending separate VEDM freeze.

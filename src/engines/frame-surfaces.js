@@ -219,8 +219,8 @@ export function buildVaeaFrameSurfaces({
     path:[n.seatTop,n.headTop],
     continuity:"C2",
     sections:[
-      {station:0,family:"SUPERELLIPSE",chord:34,thickness:24,exponent:2.7},
-      {station:1,family:"SUPERELLIPSE",chord:42,thickness:28,exponent:2.8}
+      {station:0,family:"SUPERELLIPSE",chord:70.4,thickness:22,exponent:2.7},
+      {station:1,family:"SUPERELLIPSE",chord:80,thickness:25,exponent:2.8}
     ]
   }));
 
@@ -229,8 +229,8 @@ export function buildVaeaFrameSurfaces({
     path:[n.bb,n.seatTop],
     continuity:"C2",
     sections:[
-      {station:0,family:"ELLIPSE",chord:44,thickness:34},
-      {station:1,family:"ELLIPSE",chord:34,thickness:29}
+      {station:0,family:"KAMM_NACA",chord:84,thickness:28,lambda:.75},
+      {station:1,family:"KAMM_NACA",chord:66,thickness:22,lambda:.75}
     ]
   }));
 
@@ -246,7 +246,7 @@ export function buildVaeaFrameSurfaces({
 
   const rearLeft=p(n.rear,-64),rearRight=p(n.rear,64);
   const bbLeft=p(n.bb,-37),bbRight=p(n.bb,37);
-  const seatLeft=p(n.seatTop,-16),seatRight=p(n.seatTop,16);
+  const seatLeft=p(n.seatstayAttach,-16),seatRight=p(n.seatstayAttach,16);
   const chainMidLeft={x:(rearLeft.x+bbLeft.x)/2,y:-48,z:(rearLeft.z+bbLeft.z)/2-8};
   const chainMidRight={x:(rearRight.x+bbRight.x)/2,y:48,z:(rearRight.z+bbRight.z)/2-8};
   const seatMidLeft={x:(rearLeft.x+seatLeft.x)/2+16,y:-39,z:(rearLeft.z+seatLeft.z)/2+8};
@@ -320,7 +320,16 @@ export function buildVaeaFrameSurfaces({
   return {
     schema:"veloxis.vaea-frame-surfaces.v1",
     status:"DEVELOPMENT_NOT_RELEASED",
-    authorityNote:"DOWN_TUBE may reproduce controlled K75 stations; all other member surfaces are visualization/development surfaces until separately governed by VEDM.",
+    authorityNote:"DOWN_TUBE may reproduce controlled K75 stations. TT 3.2:1, ST 3.0:1 KVF and DSS+ are development architecture surfaces until separately governed by VEDM.",
+    architecture:{
+      id:"VAEA_DEVELOPMENT_ARCHITECTURE",
+      authority:"DEVELOPMENT_NOT_RELEASED",
+      downTube:"K75 / KVF ~3.5:1 controlled station family",
+      topTube:"3.2:1 aero superellipse development surface",
+      seatTube:"3.0:1 KVF development surface",
+      seatstay:"DSS+ dropped-seatstay development architecture",
+      seatstayDropMm:Number(preview.dimensions?.seatstayDropMm||0)
+    },
     surfaces
   };
 }

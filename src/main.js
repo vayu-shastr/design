@@ -9,7 +9,7 @@ import {
 } from "./engines/tube-profile.js";
 import {buildK75Loft,loftToObj,loftToStl,loftToJson} from "./engines/tube-loft.js";
 import {buildVaeaFrameSurfaces} from "./engines/frame-surfaces.js";
-import {computePreviewGeometry} from "./engines/preview-geometry.js";
+import {computePreviewGeometry,EDITABLE_DATUMS} from "./engines/preview-geometry.js";
 import {StepViewer} from "./viewer/step-viewer.js";
 import {VayuBridge} from "./integrations/bridge-client.js";
 
@@ -22,13 +22,23 @@ let compareA=null;
 let compareB=null;
 let latestLoft=null;
 let latestFrameSurfaceModel=null;
+let latestPreview=null;
 let activeFrameMember="DOWN_TUBE";
+let selectedDatum="bb";
+let datumOverrides={};
 let loftError=null;
 
 const viewer=new StepViewer($("viewport"),{
   onSelect:sel=>{
     $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\n\nClick another component to change selection.`;
     if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.name);
+    if(sel.kind==="DATUM_POINT"&&sel.datumKey){
+      selectedDatum=sel.datumKey;
+      $("datumSelect").value=selectedDatum;
+      syncDatumInputs();
+      renderDatumStudio();
+      focusPanel("datumStudio");
+    }
   }
 });
 
@@ -43,6 +53,8 @@ function familyLabel(f){
 function seedControls(){
   $("size").innerHTML=Object.keys(baseline.sizes).map(s=>`<option>${s}</option>`).join("");
   $("profilePreset").innerHTML='<option value="">Custom / current</option>'+Object.entries(TUBE_PROFILE_PRESETS).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join("");
+  $("datumSelect").innerHTML=EDITABLE_DATUMS.map(d=>`<option value="${d.id}">${d.label}</option>`).join("");
+  $("datumSelect").value=selectedDatum;
   $("size").value=size;
   loadSize(size);
 }
@@ -63,6 +75,11 @@ function loadSize(s){
   $("junctionX").value=0;
   $("junctionY").value=0;
   $("junctionZ").value=0;
+  $("seatstayDrop").value=0;
+  datumOverrides={};
+  selectedDatum="bb";
+  $("datumSelect").value=selectedDatum;
+  syncDatumInputs();
   $("profileFamily").value="KAMM_NACA";
   $("superExp").value=2.5;
   $("profileRotation").value=0;
@@ -87,6 +104,8 @@ function inputs(){
     junctionDeltaY:+$("junctionY").value,
     junctionDeltaZ:+$("junctionZ").value,
     station:+$("station").value,
+    seatstayDropMm:+$("seatstayDrop").value,
+    datumOverrides:JSON.parse(JSON.stringify(datumOverrides)),
     profile:{
       family:$("profileFamily").value,
       chord:+$("kammChord").value,
@@ -131,11 +150,18 @@ function isExactControlledLoftOverride(i=inputs()){
     && approx(i.profile.rotationDeg,0,.0005);
 }
 
+function hasDatumOverrides(){
+  return Object.values(datumOverrides).some(d=>Math.abs(Number(d?.x||0))>.0005||Math.abs(Number(d?.y||0))>.0005||Math.abs(Number(d?.z||0))>.0005);
+}
+
 function loftGeometryIsBridgeSafe(){
   const li=loftInputs();
   return li.continuity==="C2"
     && approx(li.twistDeg,0,.0005)
-    && !li.useCurrent;
+    && !li.useCurrent
+    && !hasDatumOverrides()
+    && approx(+$("seatstayDrop").value,0,.0005)
+    && approx(+$("headAngle").value,currentSize().ha,.05);
 }
 
 function isBaselineVariant(){
@@ -149,6 +175,8 @@ function isBaselineVariant(){
     && approx(i.junctionDeltaX,0)
     && approx(i.junctionDeltaY,0)
     && approx(i.junctionDeltaZ,0)
+    && approx(i.seatstayDropMm,0,.05)
+    && !hasDatumOverrides()
     && isKammBaselineForStation(i)
     && loftGeometryIsBridgeSafe();
 }
@@ -180,6 +208,7 @@ function currentLoft(preview){
 function updateVisualPreview(){
   const i=inputs();
   const preview=computePreviewGeometry({size:currentSize(),inputs:i});
+  latestPreview=preview;
   viewer.updatePreview(preview,{
     dirty:state.cad.status!=="SOLVED",
     tyreHeight:i.tyre.inflatedHeight,
@@ -224,6 +253,38 @@ function geometryChanged(reason="geometry edited"){
   $("resultStatus").textContent="STALE / UNSOLVED — geometry changed; regenerate/re-solve before loading engineering results.";
   updateVisualPreview();
   render();
+}
+
+function syncDatumInputs(){
+  const d=datumOverrides[selectedDatum]||{x:0,y:0,z:0};
+  $("datumX").value=Number(d.x||0);
+  $("datumY").value=Number(d.y||0);
+  $("datumZ").value=Number(d.z||0);
+}
+
+function updateSelectedDatum(){
+  datumOverrides[selectedDatum]={
+    x:+$("datumX").value||0,
+    y:+$("datumY").value||0,
+    z:+$("datumZ").value||0
+  };
+  geometryChanged("datum override: "+selectedDatum);
+}
+
+function renderDatumStudio(){
+  const node=latestPreview?.nodes?.[selectedDatum];
+  const d=datumOverrides[selectedDatum]||{x:0,y:0,z:0};
+  if(node){
+    $("datumReadout").textContent=
+      `DATUM          ${selectedDatum}\n`+
+      `LIVE XYZ       ${node.x.toFixed(2)} / ${node.y.toFixed(2)} / ${node.z.toFixed(2)} mm\n`+
+      `LOCAL OFFSET   ${Number(d.x||0).toFixed(2)} / ${Number(d.y||0).toFixed(2)} / ${Number(d.z||0).toFixed(2)} mm\n`+
+      `STATUS         ${Math.abs(d.x||0)+Math.abs(d.y||0)+Math.abs(d.z||0)>0?"DEVELOPMENT OVERRIDE":"BASE DATUM"}`;
+  }
+  const drop=Number($("seatstayDrop").value||0);
+  $("dssStatus").textContent=drop>0
+    ?`DSS+ ACTIVE · ${drop.toFixed(1)} mm drop along seat-tube axis · DEVELOPMENT / UNFROZEN`
+    :"UNFROZEN · 0 mm · conventional top attachment";
 }
 
 function renderState(){
@@ -449,6 +510,8 @@ function renderTrace(){
     `TUBE: ${familyLabel(i.profile.family)} · ${i.profile.chord.toFixed(2)} × ${i.profile.thickness.toFixed(2)} mm · rot ${i.profile.rotationDeg.toFixed(2)}°\n`+
     `AUTHORITY: ${isKammBaselineForStation(i)?"CONTROLLED K75 STATION MATCH":"DEVELOPMENT OVERRIDE"}\n`+
     `LOFT: ${latestLoft?latestLoft.continuity+" · "+(latestLoft.authorityMatch?"CONTROLLED":"DEVELOPMENT"):"INVALID/UNAVAILABLE"}\n`+
+    `DSS+: ${i.seatstayDropMm>0?i.seatstayDropMm.toFixed(1)+" mm DROP · DEVELOPMENT":"0 mm · UNFROZEN"}\n`+
+    `DATUM OVERRIDES: ${hasDatumOverrides()?"ACTIVE":"NONE"}\n`+
     `VISUAL: VAEA surfaces = live development geometry; grey = STEP reference\n`+
     `RESULT FIELD: ${resultPayload?.field||"UNSOLVED"}`;
 }
@@ -511,6 +574,7 @@ function renderDashboardCompanion(){
 function render(){
   renderState();
   renderMetrics();
+  renderDatumStudio();
   renderTubeDesigner();
   renderLoftStats();
   renderTrace();
@@ -536,12 +600,37 @@ function applyPreset(id){
 }
 
 $("size").addEventListener("change",e=>loadSize(e.target.value));
-["tyreW","tyreH","wheelbase","chainstay","seatstay","bbDrop","crank","offset","headAngle","junctionX","junctionY","junctionZ","station","profileFamily","kammChord","kammThickness","kammLambda","superExp","profileRotation"].forEach(id=>{
+["tyreW","tyreH","wheelbase","chainstay","seatstay","bbDrop","crank","offset","headAngle","junctionX","junctionY","junctionZ","station","seatstayDrop","profileFamily","kammChord","kammThickness","kammLambda","superExp","profileRotation"].forEach(id=>{
   $(id).addEventListener("input",()=>geometryChanged(id+" changed"));
 });
 ["wallThickness","profileDensity"].forEach(id=>$(id).addEventListener("input",render));
 ["loftContinuity","loftTwist","loftUseCurrent"].forEach(id=>$(id).addEventListener("input",()=>geometryChanged(id+" changed")));
 ["loftRings","loftPoints","loftEnabled","loftWireframe"].forEach(id=>$(id).addEventListener("input",()=>{updateVisualPreview();render();}));
+$("datumSelect").addEventListener("change",e=>{
+  selectedDatum=e.target.value;
+  syncDatumInputs();
+  renderDatumStudio();
+  viewer.highlightFrameMember(
+    selectedDatum==="seatstayAttach"?"SEATSTAY_L":
+    selectedDatum==="headTop"||selectedDatum==="headBottom"?"HEAD_TUBE":
+    selectedDatum==="seatTop"?"SEAT_TUBE":
+    selectedDatum==="forkMid"||selectedDatum==="front"?"FORK_BLADE_L":
+    selectedDatum==="rear"?"CHAINSTAY_L":
+    selectedDatum==="bb"?"BB_SHELL":"DOWN_TUBE"
+  );
+});
+["datumX","datumY","datumZ"].forEach(id=>$(id).addEventListener("input",updateSelectedDatum));
+$("datumReset").addEventListener("click",()=>{
+  datumOverrides[selectedDatum]={x:0,y:0,z:0};
+  syncDatumInputs();
+  geometryChanged("reset datum: "+selectedDatum);
+});
+$("datumResetAll").addEventListener("click",()=>{
+  datumOverrides={};
+  syncDatumInputs();
+  geometryChanged("reset all datum overrides");
+});
+
 $("profilePreset").addEventListener("change",e=>applyPreset(e.target.value));
 
 $("resetEk75").addEventListener("click",()=>loadSize(size));
@@ -678,7 +767,7 @@ $("bridgeRun").addEventListener("click",async()=>{
   const b=new VayuBridge({token});
   const i=inputs();
   if(!isKammBaselineForStation(i)||!loftGeometryIsBridgeSafe()){
-    $("bridgeOut").textContent="BLOCKED — current tube/loft settings are outside the existing CAD bridge contract. Reset the section to the controlled K75 station, use C2 loft preview, zero twist, and disable current-section injection before controlled CAD regeneration. OBJ/STL/JSON loft exports remain development geometry only.";
+    $("bridgeOut").textContent="BLOCKED — current geometry is outside the existing CAD bridge contract. Reset Head Angle to the size baseline, clear all Datum Studio offsets, set DSS+ drop to 0 mm, reset the controlled K75 section, use C2 loft preview, zero twist, and disable current-section injection before controlled CAD regeneration. Development OBJ/STL/JSON exports remain available.";
     return;
   }
   const payload={
