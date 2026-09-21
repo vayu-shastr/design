@@ -37,6 +37,8 @@ export class StepViewer{
     this.meshes=[];
     this.previewMeshes=[];
     this.loftMeshes=[];
+    this.frameSurfaceMeshes=[];
+    this.frameSurfaceMap=new Map();
     this.occt=null;
     this.onSelect=onSelect||(()=>{});
     this.selected=null;
@@ -44,9 +46,10 @@ export class StepViewer{
     this.referenceRoot=new THREE.Group();
     this.previewRoot=new THREE.Group();
     this.loftRoot=new THREE.Group();
+    this.frameSurfaceRoot=new THREE.Group();
     this.scene=new THREE.Scene();
     this.scene.background=new THREE.Color(0x0b1118);
-    this.scene.add(this.referenceRoot,this.previewRoot,this.loftRoot);
+    this.scene.add(this.referenceRoot,this.previewRoot,this.loftRoot,this.frameSurfaceRoot);
 
     this.camera=new THREE.PerspectiveCamera(38,1,0.1,100000);
     this.camera.up.set(0,0,1);
@@ -115,6 +118,68 @@ export class StepViewer{
       m.material.dispose();
     }
     this.previewMeshes=[];
+  }
+
+  clearFrameSurfaces(){
+    for(const m of this.frameSurfaceMeshes){
+      this.frameSurfaceRoot.remove(m);
+      m.geometry?.dispose?.();
+      if(Array.isArray(m.material))m.material.forEach(x=>x.dispose?.());
+      else m.material?.dispose?.();
+    }
+    this.frameSurfaceMeshes=[];
+    this.frameSurfaceMap.clear();
+  }
+
+  updateFrameSurfaces(model,{visible=true,wireframe=false,opacity=.9}={}){
+    this.clearFrameSurfaces();
+    if(!visible||!model?.surfaces?.length)return;
+
+    for(const surface of model.surfaces){
+      const g=new THREE.BufferGeometry();
+      g.setAttribute("position",new THREE.Float32BufferAttribute(surface.vertices,3));
+      g.setIndex(surface.indices);
+      g.computeVertexNormals();
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+
+      const isControlled=String(surface.authority||"").includes("CONTROLLED");
+      const isFork=surface.id.startsWith("FORK_");
+      const baseColor=isControlled?0x27b8ea:(isFork?0x6b8fa5:0x2f789f);
+      const mat=new THREE.MeshStandardMaterial({
+        color:baseColor,
+        metalness:.06,
+        roughness:.3,
+        transparent:true,
+        opacity,
+        side:THREE.DoubleSide,
+        depthWrite:true
+      });
+      const mesh=new THREE.Mesh(g,mat);
+      mesh.userData={
+        name:surface.id,
+        kind:"VAEA_FRAME_SURFACE",
+        authority:surface.authority,
+        surfaceAreaMm2:surface.surfaceAreaMm2
+      };
+      this.frameSurfaceRoot.add(mesh);
+      this.frameSurfaceMeshes.push(mesh);
+      this.frameSurfaceMap.set(surface.id,mesh);
+
+      if(wireframe){
+        const wg=new THREE.WireframeGeometry(g);
+        const wm=new THREE.LineBasicMaterial({color:0x7dd7f5,transparent:true,opacity:.12});
+        const lines=new THREE.LineSegments(wg,wm);
+        lines.userData={name:surface.id+"_WIREFRAME",kind:"VAEA_FRAME_SURFACE_GUIDE"};
+        this.frameSurfaceRoot.add(lines);
+        this.frameSurfaceMeshes.push(lines);
+      }
+    }
+  }
+
+  highlightFrameMember(id){
+    const mesh=this.frameSurfaceMap.get(id);
+    if(mesh)this.select(mesh);
   }
 
   clearLoft(){
@@ -248,16 +313,18 @@ export class StepViewer{
     for(const m of this.meshes){m.material.opacity=value;m.material.transparent=value<1;m.material.needsUpdate=true;}
   }
 
-  updatePreview(preview,{dirty=true,tyreHeight=35,tyreWidth=35}={}){
+  updatePreview(preview,{dirty=true,tyreHeight=35,tyreWidth=35,showSkeleton=false}={}){
     this.clearPreview();
     const cyan=new THREE.MeshStandardMaterial({color:0x35c8ff,metalness:.05,roughness:.45,transparent:true,opacity:.72});
     const accent=new THREE.MeshStandardMaterial({color:0xffc857,metalness:.05,roughness:.45,transparent:true,opacity:.9});
 
-    for(const t of preview.tubes){
-      const m=cylinderBetween(t.a,t.b,t.r,cyan);
-      m.userData={name:t.id,kind:"LIVE_PREVIEW"};
-      this.previewRoot.add(m);
-      this.previewMeshes.push(m);
+    if(showSkeleton){
+      for(const t of preview.tubes){
+        const m=cylinderBetween(t.a,t.b,t.r,cyan);
+        m.userData={name:t.id,kind:"LIVE_PREVIEW"};
+        this.previewRoot.add(m);
+        this.previewMeshes.push(m);
+      }
     }
 
     const tyreR=Math.max(4,Math.min(Number(tyreHeight)||35,Number(tyreWidth)||35)/2);
@@ -277,11 +344,13 @@ export class StepViewer{
     this.previewRoot.add(crank);
     this.previewMeshes.push(crank);
 
-    const j=new THREE.Mesh(new THREE.SphereGeometry(24,20,12),accent.clone());
-    j.position.set(preview.nodes.junction.x,preview.nodes.junction.y,preview.nodes.junction.z);
-    j.userData={name:"DT_HT_JUNCTION",kind:"LIVE_PREVIEW"};
-    this.previewRoot.add(j);
-    this.previewMeshes.push(j);
+    if(showSkeleton){
+      const j=new THREE.Mesh(new THREE.SphereGeometry(24,20,12),accent.clone());
+      j.position.set(preview.nodes.junction.x,preview.nodes.junction.y,preview.nodes.junction.z);
+      j.userData={name:"DT_HT_JUNCTION",kind:"LIVE_PREVIEW"};
+      this.previewRoot.add(j);
+      this.previewMeshes.push(j);
+    }
 
     this.setReferenceOpacity(dirty?.24:.55);
   }
@@ -291,7 +360,7 @@ export class StepViewer{
     this.mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
     this.mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
     this.raycaster.setFromCamera(this.mouse,this.camera);
-    const hits=this.raycaster.intersectObjects([...this.loftMeshes,...this.previewMeshes,...this.meshes],false);
+    const hits=this.raycaster.intersectObjects([...this.frameSurfaceMeshes,...this.loftMeshes,...this.previewMeshes,...this.meshes],false);
     if(!hits.length)return;
     this.select(hits[0].object);
   }
@@ -307,7 +376,7 @@ export class StepViewer{
   }
 
   sceneBox(){
-    const objects=[...this.meshes,...this.previewMeshes,...this.loftMeshes];
+    const objects=[...this.meshes,...this.previewMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
     return objects.length?finiteBox(objects):new THREE.Box3(new THREE.Vector3(-500,-100,0),new THREE.Vector3(500,100,700));
   }
 
