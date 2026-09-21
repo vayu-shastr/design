@@ -59,6 +59,7 @@ function loadSize(s){
   $("bbDrop").value=g.bb_drop;
   $("crank").value=g.crank;
   $("offset").value=g.fork_offset;
+  $("headAngle").value=g.ha;
   $("junctionX").value=0;
   $("junctionY").value=0;
   $("junctionZ").value=0;
@@ -81,7 +82,7 @@ function inputs(){
     crankLength:+$("crank").value,
     pedalThickness:0,
     forkOffset:+$("offset").value,
-    headAngleDeg:currentSize().ha,
+    headAngleDeg:+$("headAngle").value,
     junctionDeltaX:+$("junctionX").value,
     junctionDeltaY:+$("junctionY").value,
     junctionDeltaZ:+$("junctionZ").value,
@@ -144,6 +145,7 @@ function isBaselineVariant(){
     && approx(i.bbDrop,g.bb_drop,.05)
     && approx(i.crankLength,g.crank,.05)
     && approx(i.forkOffset,g.fork_offset,.05)
+    && approx(i.headAngleDeg,g.ha,.05)
     && approx(i.junctionDeltaX,0)
     && approx(i.junctionDeltaY,0)
     && approx(i.junctionDeltaZ,0)
@@ -232,7 +234,7 @@ function renderMetrics(){
   const i=inputs(),d=derivedGeometry(i),g=currentSize();
   $("metrics").innerHTML=`
     <article><b>Size</b><strong>${size}</strong><small>Stack ${g.stack} · Reach ${g.reach}</small></article>
-    <article><b>Trail</b><strong>${d.trail.toFixed(1)} mm</strong><small>HA ${g.ha}° · offset ${i.forkOffset} mm</small></article>
+    <article><b>Trail</b><strong>${d.trail.toFixed(1)} mm</strong><small>HA ${i.headAngleDeg.toFixed(1)}° · offset ${i.forkOffset} mm</small></article>
     <article><b>Wheelbase</b><strong>${i.wheelbase.toFixed(1)} mm</strong><small>Front centre ${d.frontCentre.toFixed(1)} mm</small></article>
     <article><b>BB height</b><strong>${d.bbHeight.toFixed(1)} mm</strong><small>BB drop ${i.bbDrop} mm</small></article>
     <article><b>Crank ground clr.</b><strong>${d.crankGroundClearance.toFixed(1)} mm</strong><small>Crank ${i.crankLength} mm</small></article>
@@ -443,7 +445,7 @@ function renderTrace(){
     `BASELINE: ${baseline.configuration_id}\n`+
     `AXES: X fore/aft · Y transverse · Z up\n`+
     `DT/HT shifted E-K75 junction = datum zero\n`+
-    `CURRENT: ΔX ${i.junctionDeltaX.toFixed(1)} / ΔY ${i.junctionDeltaY.toFixed(1)} / ΔZ ${i.junctionDeltaZ.toFixed(1)} mm\n`+
+    `CURRENT: HA ${i.headAngleDeg.toFixed(1)}° · ΔX ${i.junctionDeltaX.toFixed(1)} / ΔY ${i.junctionDeltaY.toFixed(1)} / ΔZ ${i.junctionDeltaZ.toFixed(1)} mm\n`+
     `TUBE: ${familyLabel(i.profile.family)} · ${i.profile.chord.toFixed(2)} × ${i.profile.thickness.toFixed(2)} mm · rot ${i.profile.rotationDeg.toFixed(2)}°\n`+
     `AUTHORITY: ${isKammBaselineForStation(i)?"CONTROLLED K75 STATION MATCH":"DEVELOPMENT OVERRIDE"}\n`+
     `LOFT: ${latestLoft?latestLoft.continuity+" · "+(latestLoft.authorityMatch?"CONTROLLED":"DEVELOPMENT"):"INVALID/UNAVAILABLE"}\n`+
@@ -475,6 +477,18 @@ function renderDashboardCompanion(){
       `Mass est. ${wall.massPerMetreG.toFixed(1)} g/m`;
   }catch(err){
     el.textContent="Section summary unavailable — "+err.message;
+  }
+
+  const clearance=document.getElementById("clearanceAnalysis");
+  if(clearance){
+    const i=inputs();
+    clearance.textContent=
+      `HEAD ANGLE      ${i.headAngleDeg.toFixed(1)}°\n`+
+      `FORK OFFSET     ${i.forkOffset.toFixed(1)} mm\n`+
+      `TYRE ENVELOPE   ${i.tyre.inflatedWidth.toFixed(1)} mm width\n`+
+      `MINIMUM GATE    ${baseline.clearance_gate_mm.minimum.toFixed(1)} mm\n`+
+      `PREFERRED       ${baseline.clearance_gate_mm.preferred[0]}–${baseline.clearance_gate_mm.preferred[1]} mm\n`+
+      `EXACT SURFACE   ${state.clearance.status==="SOLVED"?"SOLVED":"UNSOLVED / STALE"}`;
   }
 
   const tiles=[...document.querySelectorAll(".result-tile")];
@@ -522,7 +536,7 @@ function applyPreset(id){
 }
 
 $("size").addEventListener("change",e=>loadSize(e.target.value));
-["tyreW","tyreH","wheelbase","chainstay","seatstay","bbDrop","crank","offset","junctionX","junctionY","junctionZ","station","profileFamily","kammChord","kammThickness","kammLambda","superExp","profileRotation"].forEach(id=>{
+["tyreW","tyreH","wheelbase","chainstay","seatstay","bbDrop","crank","offset","headAngle","junctionX","junctionY","junctionZ","station","profileFamily","kammChord","kammThickness","kammLambda","superExp","profileRotation"].forEach(id=>{
   $(id).addEventListener("input",()=>geometryChanged(id+" changed"));
 });
 ["wallThickness","profileDensity"].forEach(id=>$(id).addEventListener("input",render));
@@ -694,21 +708,51 @@ function syncMemberSelection(id){
   document.querySelectorAll(".member-tab").forEach(btn=>btn.classList.toggle("active",btn.dataset.member===id));
 }
 
+function setAnalysisView(name){
+  document.querySelectorAll(".analysis-tab").forEach(btn=>{
+    btn.classList.toggle("active",btn.dataset.panel===name);
+  });
+  document.querySelectorAll("[data-analysis-view]").forEach(panel=>{
+    const views=(panel.dataset.analysisView||"").split(/\s+/).filter(Boolean);
+    panel.classList.toggle("analysis-view-hidden",!views.includes(name));
+  });
+}
+
+function focusPanel(id){
+  const el=document.getElementById(id);
+  if(!el)return;
+  el.scrollIntoView({behavior:"smooth",block:"nearest"});
+  el.classList.remove("panel-focus");
+  requestAnimationFrame(()=>el.classList.add("panel-focus"));
+  setTimeout(()=>el.classList.remove("panel-focus"),900);
+}
+
+function activateStage(name,label){
+  const stage=document.getElementById("dashboardStageName");
+  if(stage)stage.textContent=label;
+  const actions={
+    design:()=>{setAnalysisView("structure");focusPanel("tubeDesigner");},
+    geometry:()=>{setAnalysisView("structure");focusPanel("geometryPanel");},
+    clearance:()=>{setAnalysisView("clearance");focusPanel("clearanceCard");},
+    structure:()=>{setAnalysisView("structure");focusPanel("structurePanel");},
+    laminate:()=>{setAnalysisView("laminate");focusPanel("tubeEngineeringPanel");},
+    manufacturing:()=>{setAnalysisView("structure");focusPanel("manufacturingPanel");},
+    validation:()=>{setAnalysisView("validation");focusPanel("validationPanel");}
+  };
+  actions[name]?.();
+}
+
 function setupDashboardShell(){
   document.querySelectorAll(".stage-tab").forEach(btn=>{
     btn.addEventListener("click",()=>{
       document.querySelectorAll(".stage-tab").forEach(x=>x.classList.remove("active"));
       btn.classList.add("active");
       const label=btn.textContent.replace(/^\s*\d+\.\s*/,"").trim();
-      const stage=document.getElementById("dashboardStageName");
-      if(stage)stage.textContent=label;
+      activateStage(btn.dataset.stage,label);
     });
   });
   document.querySelectorAll(".analysis-tab").forEach(btn=>{
-    btn.addEventListener("click",()=>{
-      document.querySelectorAll(".analysis-tab").forEach(x=>x.classList.remove("active"));
-      btn.classList.add("active");
-    });
+    btn.addEventListener("click",()=>setAnalysisView(btn.dataset.panel));
   });
   document.querySelectorAll(".member-tab").forEach(btn=>{
     btn.addEventListener("click",()=>{
@@ -717,6 +761,33 @@ function setupDashboardShell(){
       render();
     });
   });
+  document.querySelectorAll("[data-menu]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const action=btn.dataset.menu;
+      if(action==="file")$("stepFile").click();
+      else if(action==="view")viewer.setView("ISO");
+      else if(action==="tools")focusPanel("tubeDesigner");
+      else if(action==="settings")focusPanel("geometryPanel");
+      else if(action==="help"){
+        $("selection").textContent=
+          "WORKBENCH HELP\n"+
+          "1. Geometry controls regenerate the live VAEA surface model.\n"+
+          "2. Load STEP overlays exact CAD reference geometry.\n"+
+          "3. Load result JSON only after matching CAD is solved.\n"+
+          "4. Stage and analysis tabs switch/focus real engineering panels.";
+        focusPanel("selectionPanel");
+      }
+    });
+  });
+  $("criterion").addEventListener("change",()=>{
+    const selected=$("criterion").selectedOptions[0]?.textContent||$("criterion").value;
+    $("resultStatus").className="warning";
+    $("resultStatus").textContent=resultPayload
+      ?`Criterion changed to ${selected}. Load a validated matching failure-result field to evaluate this criterion.`
+      :`${selected} selected — UNSOLVED until validated ply/solver result data is loaded.`;
+    render();
+  });
+  setAnalysisView("structure");
 }
 
 setupDashboardShell();
