@@ -374,7 +374,13 @@ function renderTubeDesigner(){
       `uniform-wall estimate: ${wall.massPerMetreG.toFixed(1)} g/m @ ${wall.wallThicknessMm.toFixed(2)} mm, ${wall.densityGcm3.toFixed(2)} g/cm³\n`+
       `controlled K75 station match: ${isKammBaselineForStation()?"YES":"NO — DEVELOPMENT OVERRIDE"}`;
 
+    const activeSurface=latestFrameSurfaceModel?.surfaces?.find(s=>s.id===activeFrameMember);
+    const activeBlock=activeSurface
+      ?`ACTIVE MEMBER   ${activeSurface.id}\nSURFACE AUTH.   ${activeSurface.authority}\nSURFACE AREA    ${activeSurface.surfaceAreaMm2.toFixed(0)} mm²\n\n`
+      :"";
     $("tubeEngineering").textContent=
+      activeBlock+
+      `DT PROFILE EDITOR\n`+
       `PROFILE FAMILY  ${familyLabel(p.family)}\n`+
       `ENVELOPE        ${p.bounds.width.toFixed(3)} × ${p.bounds.height.toFixed(3)} mm\n`+
       `AREA            ${p.area.toFixed(3)} mm²\n`+
@@ -708,6 +714,7 @@ function setupDashboardShell(){
     btn.addEventListener("click",()=>{
       syncMemberSelection(btn.dataset.member);
       viewer.highlightFrameMember(btn.dataset.member);
+      render();
     });
   });
 }
