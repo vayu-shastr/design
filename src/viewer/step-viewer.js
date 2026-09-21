@@ -339,6 +339,18 @@ export class StepViewer{
       this.previewMeshes.push(m);
     }
 
+    const datumMat=new THREE.MeshStandardMaterial({color:0xffc857,metalness:.08,roughness:.35,transparent:true,opacity:.95});
+    for(const key of ["rear","front","bb","seatTop","headTop","headBottom","seatstayAttach","forkMid"]){
+      const node=preview.nodes[key];
+      if(!node)continue;
+      const g=new THREE.SphereGeometry(key==="seatstayAttach"?8:6,16,10);
+      const m=new THREE.Mesh(g,datumMat.clone());
+      m.position.set(node.x,node.y,node.z);
+      m.userData={name:"DATUM_"+key.toUpperCase(),kind:"DATUM_POINT",datumKey:key};
+      this.previewRoot.add(m);
+      this.previewMeshes.push(m);
+    }
+
     const crank=cylinderBetween(preview.nodes.bb,preview.nodes.crankEnd,5,accent);
     crank.userData={name:"CRANK",kind:"LIVE_PREVIEW"};
     this.previewRoot.add(crank);
@@ -372,7 +384,12 @@ export class StepViewer{
       obj.userData._oldEmissive=obj.material.emissive.getHex();
       obj.material.emissive.setHex(0x16445d);
     }
-    this.onSelect({name:obj.userData.name||"unnamed",kind:obj.userData.kind||"mesh",meshIndex:obj.userData.meshIndex??null});
+    this.onSelect({
+      name:obj.userData.name||"unnamed",
+      kind:obj.userData.kind||"mesh",
+      meshIndex:obj.userData.meshIndex??null,
+      datumKey:obj.userData.datumKey??null
+    });
   }
 
   sceneBox(){
