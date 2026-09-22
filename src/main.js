@@ -709,15 +709,28 @@ function applyPreset(id){
   $("profileRotation").value=p.rotationDeg;
   $("profilePreset").value=id;
   updateFamilyVisibility();
-  invalidateFrom(state,"geometry",`profile preset ${id}`);
-  resultPayload=null;
-  updateVisualPreview();
-  render();
+  captureActiveMemberDraft({dirty:true});
+  geometryChanged(`${memberLabel(activeFrameMember)} profile preset ${id}`);
 }
 
 $("size").addEventListener("change",e=>loadSize(e.target.value));
-["tyreW","tyreH","wheelbase","chainstay","seatstay","bbDrop","crank","offset","headAngle","junctionX","junctionY","junctionZ","station","seatstayDrop","profileFamily","kammChord","kammThickness","kammLambda","superExp","profileRotation"].forEach(id=>{
+["tyreW","tyreH","wheelbase","chainstay","seatstay","seatTubeLength","bbDrop","crank","offset","headAngle","junctionX","junctionY","junctionZ","seatstayDrop"].forEach(id=>{
   $(id).addEventListener("input",()=>geometryChanged(id+" changed"));
+});
+["profileFamily","kammChord","kammThickness","kammLambda","superExp","profileRotation"].forEach(id=>{
+  $(id).addEventListener("input",()=>geometryChanged(memberLabel(activeFrameMember)+" "+id+" changed",{captureMember:true}));
+});
+$("station").addEventListener("input",()=>{
+  const station=+$("station").value;
+  const wasDirty=Boolean(memberDrafts[activeFrameMember]?.dirty);
+  memberDrafts[activeFrameMember]={
+    station,
+    profile:memberSectionSpec(activeFrameMember,station,baseline),
+    dirty:false
+  };
+  loadMemberIntoEditor(activeFrameMember,{station});
+  geometryChanged(memberLabel(activeFrameMember)+" station changed",{captureMember:false});
+  if(wasDirty)$("resultStatus").textContent="Selected-member station changed; the prior local section override was cleared.";
 });
 ["wallThickness","profileDensity"].forEach(id=>$(id).addEventListener("input",render));
 ["loftContinuity","loftTwist","loftUseCurrent"].forEach(id=>$(id).addEventListener("input",()=>geometryChanged(id+" changed")));
@@ -751,18 +764,19 @@ $("profilePreset").addEventListener("change",e=>applyPreset(e.target.value));
 
 $("resetEk75").addEventListener("click",()=>loadSize(size));
 $("kammFromStation").addEventListener("click",()=>{
-  $("profileFamily").value="KAMM_NACA";
-  $("profileRotation").value=0;
-  seedKammFromStation({resetLambda:true});
+  seedKammFromStation({resetLambda:true,markClean:true});
   updateFamilyVisibility();
-  geometryChanged("tube designer loaded controlled current station envelope");
+  geometryChanged(memberLabel(activeFrameMember)+" loaded its reference station section");
 });
 $("kammReset").addEventListener("click",()=>{
-  $("profileFamily").value="KAMM_NACA";
-  $("profileRotation").value=0;
-  seedKammFromStation({resetLambda:true});
-  updateFamilyVisibility();
-  geometryChanged("tube designer reset to controlled K75 station");
+  const station=+$("station").value;
+  memberDrafts[activeFrameMember]={
+    station,
+    profile:memberSectionSpec(activeFrameMember,station,baseline),
+    dirty:false
+  };
+  loadMemberIntoEditor(activeFrameMember);
+  geometryChanged(memberLabel(activeFrameMember)+" reset to member reference");
 });
 
 $("saveProfileA").addEventListener("click",()=>{try{compareA=currentTubeProfile();render();}catch(e){alert(e.message);}});
@@ -770,16 +784,16 @@ $("saveProfileB").addEventListener("click",()=>{try{compareB=currentTubeProfile(
 $("clearCompare").addEventListener("click",()=>{compareA=null;compareB=null;render();});
 
 $("exportKammDxf").addEventListener("click",()=>{try{
-  const p=currentTubeProfile();downloadText(`VELOXIS_TUBE_${size}_S${Math.round(inputs().station*100)}.dxf`,profileToDxf(p),"application/dxf");
+  const p=currentTubeProfile();downloadText(`VELOXIS_${canonicalMemberId(activeFrameMember)}_${size}_S${Math.round(inputs().station*100)}.dxf`,profileToDxf(p),"application/dxf");
 }catch(e){alert("Profile export blocked: "+e.message);}});
 $("exportKammSvg").addEventListener("click",()=>{try{
-  const p=currentTubeProfile();downloadText(`VELOXIS_TUBE_${size}_S${Math.round(inputs().station*100)}.svg`,profileToSvg(p),"image/svg+xml");
+  const p=currentTubeProfile();downloadText(`VELOXIS_${canonicalMemberId(activeFrameMember)}_${size}_S${Math.round(inputs().station*100)}.svg`,profileToSvg(p),"image/svg+xml");
 }catch(e){alert("Profile export blocked: "+e.message);}});
 $("exportKammCsv").addEventListener("click",()=>{try{
-  const p=currentTubeProfile();downloadText(`VELOXIS_TUBE_${size}_S${Math.round(inputs().station*100)}.csv`,profileToCsv(p),"text/csv");
+  const p=currentTubeProfile();downloadText(`VELOXIS_${canonicalMemberId(activeFrameMember)}_${size}_S${Math.round(inputs().station*100)}.csv`,profileToCsv(p),"text/csv");
 }catch(e){alert("Profile export blocked: "+e.message);}});
 $("exportKammJson").addEventListener("click",()=>{try{
-  const p=currentTubeProfile();downloadText(`VELOXIS_TUBE_${size}_S${Math.round(inputs().station*100)}.json`,profileToJson(p,profileExportMeta()),"application/json");
+  const p=currentTubeProfile();downloadText(`VELOXIS_${canonicalMemberId(activeFrameMember)}_${size}_S${Math.round(inputs().station*100)}.json`,profileToJson(p,profileExportMeta()),"application/json");
 }catch(e){alert("Profile export blocked: "+e.message);}});
 
 $("exportStationSweep").addEventListener("click",()=>{
@@ -832,18 +846,53 @@ $("exportLoftJson").addEventListener("click",()=>{try{
 
 document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("click",()=>viewer.setView(btn.dataset.view)));
 
+function registerStepReference(fileName,r,{bundled=false}={}){
+  stepLoaded=true;
+  stepReferenceMeta={...r,fileName,size:r.size||null,bundled};
+  const looksLikeEk75=/((r.?539)|(5.?3.?9))/i.test(fileName)&&/(e.?k75|ek75)/i.test(fileName);
+  const looksLikeFrameset=/(frameset|frame.*fork|visual.*frame)/i.test(fileName);
+  const sizeMatches=!r.size||r.size===size;
+  if(isBaselineVariant()&&looksLikeEk75&&looksLikeFrameset&&sizeMatches){
+    markSolved(state,"cad",{
+      file:fileName,
+      size:r.size,
+      meshCount:r.meshCount,
+      componentClasses:r.componentClasses,
+      axisConvention:r.axisConvention,
+      alignment:r.alignment,
+      at:new Date().toISOString()
+    });
+  }else{
+    const reason=!looksLikeEk75||!looksLikeFrameset
+      ?"STEP filename is not identified as the E-K75 frame/fork/seatpost frameset"
+      :!sizeMatches
+        ?`STEP size ${r.size} does not match selected size ${size}`
+        :"STEP loaded while live controls differ from the E-K75 baseline";
+    state.cad={...state.cad,status:"STALE",evidence:{reason,file:fileName,size:r.size}};
+  }
+  updateVisualPreview();
+  viewer.setView("SIDE");
+  render();
+}
+
 $("stepFile").addEventListener("change",async e=>{
   const f=e.target.files?.[0];if(!f)return;
   try{
     const wheelRadius=derivedGeometry(inputs()).wheelRadius;
-    const r=await viewer.loadStep(f,{wheelRadius});
-    stepLoaded=true;
-    const looksLikeEk75=/((r.?539)|(5.?3.?9))/i.test(f.name)&&/(e.?k75|ek75)/i.test(f.name);
-    if(isBaselineVariant()&&looksLikeEk75)markSolved(state,"cad",{file:f.name,meshCount:r.meshCount,axisConvention:r.axisConvention,at:new Date().toISOString()});
-    else state.cad={...state.cad,status:"STALE",evidence:{reason:looksLikeEk75?"STEP loaded while controls differ from E-K75 baseline":"STEP filename not identified as E-K75 Rev 5.3.9 reference",file:f.name}};
-    updateVisualPreview();viewer.setView("SIDE");render();
+    const r=await viewer.loadStep(f,{wheelRadius,preview:latestPreview});
+    registerStepReference(f.name,r);
   }catch(err){alert("STEP load failed: "+err.message);}
 });
+
+async function tryLoadBundledFrameset(){
+  try{
+    const wheelRadius=derivedGeometry(inputs()).wheelRadius;
+    const r=await viewer.loadStepUrl(DEFAULT_STEP_ASSET,{wheelRadius,preview:latestPreview});
+    registerStepReference(r.fileName,r,{bundled:true});
+  }catch{
+    renderPreviewBadge();
+  }
+}
 
 $("resultFile").addEventListener("change",async e=>{
   const f=e.target.files?.[0];if(!f)return;
@@ -883,7 +932,7 @@ $("bridgeRun").addEventListener("click",async()=>{
   const b=new VayuBridge({token});
   const i=inputs();
   if(!isKammBaselineForStation(i)||!loftGeometryIsBridgeSafe()){
-    $("bridgeOut").textContent="BLOCKED — current geometry is outside the existing CAD bridge contract. Reset Head Angle to the size baseline, clear all Datum Studio offsets, set DSS+ drop to 0 mm, reset the controlled K75 section, use C2 loft preview, zero twist, and disable current-section injection before controlled CAD regeneration. Development OBJ/STL/JSON exports remain available.";
+    $("bridgeOut").textContent="BLOCKED — current geometry is outside the existing CAD bridge contract. Reset Head Angle and every member section to the size baseline, clear all Datum Studio offsets, set DSS+ drop to 0 mm, use C2 loft preview, and zero twist before controlled CAD regeneration. Development OBJ/STL/JSON exports remain available.";
     return;
   }
   const payload={
@@ -909,8 +958,16 @@ $("bridgeRun").addEventListener("click",async()=>{
 });
 
 function syncMemberSelection(id){
-  activeFrameMember=id;
-  document.querySelectorAll(".member-tab").forEach(btn=>btn.classList.toggle("active",btn.dataset.member===id));
+  const next=canonicalMemberId(id);
+  if(FRAME_MEMBER_LIBRARY[activeFrameMember]){
+    try{captureActiveMemberDraft({dirty:Boolean(memberDrafts[activeFrameMember]?.dirty)});}catch{}
+  }
+  activeFrameMember=FRAME_MEMBER_LIBRARY[next]?next:"DOWN_TUBE";
+  loadMemberIntoEditor(activeFrameMember);
+  document.querySelectorAll(".member-tab").forEach(btn=>{
+    btn.classList.toggle("active",canonicalMemberId(btn.dataset.member)===activeFrameMember);
+  });
+  viewer.highlightFrameMember(activeFrameMember,{notify:false});
 }
 
 function setAnalysisView(name){
@@ -962,7 +1019,6 @@ function setupDashboardShell(){
   document.querySelectorAll(".member-tab").forEach(btn=>{
     btn.addEventListener("click",()=>{
       syncMemberSelection(btn.dataset.member);
-      viewer.highlightFrameMember(btn.dataset.member);
       render();
     });
   });
@@ -1000,3 +1056,4 @@ seedControls();
 updateVisualPreview();
 viewer.setView("SIDE");
 render();
+tryLoadBundledFrameset();
