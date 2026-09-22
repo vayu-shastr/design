@@ -60,11 +60,15 @@ export function computePreviewGeometry({size,inputs}){
   const headBottom=offset(headBottomBase,overrides.headBottom);
 
   const seatDir={x:-Math.cos(sa),y:0,z:Math.sin(sa)};
-  const rel={x:bbBase.x-rearBase.x,z:bbBase.z-rearBase.z};
-  const b=2*(rel.x*seatDir.x+rel.z*seatDir.z);
-  const c=rel.x*rel.x+rel.z*rel.z-inputs.seatstay**2;
-  const seatTubeLength=positiveRoot(1,b,c)??(size.seat_tube||500);
-  const seatTopBase={x:bbBase.x+seatDir.x*seatTubeLength,y:0,z:bbBase.z+seatDir.z*seatTubeLength};
+  const requestedSeatTube=Number(inputs.seatTubeLength??size.seat_tube);
+  const seatTubeLength=Number.isFinite(requestedSeatTube)&&requestedSeatTube>0
+    ?requestedSeatTube
+    :Number(size.seat_tube||500);
+  const seatTopBase={
+    x:bbBase.x+seatDir.x*seatTubeLength,
+    y:0,
+    z:bbBase.z+seatDir.z*seatTubeLength
+  };
   const seatTop=offset(seatTopBase,overrides.seatTop);
 
   const dropRequested=Math.max(0,Number(inputs.seatstayDropMm||0));
@@ -77,6 +81,11 @@ export function computePreviewGeometry({size,inputs}){
     z:seatTop.z+downSeatTube.z*seatstayDropMm
   };
   const seatstayAttach=offset(seatstayAttachBase,overrides.seatstayAttach);
+  const seatstayLength=Math.hypot(
+    seatstayAttach.x-rear.x,
+    seatstayAttach.y-rear.y,
+    seatstayAttach.z-rear.z
+  );
 
   const junction={
     x:headBottom.x+Number(inputs.junctionDeltaX||0),
@@ -121,7 +130,8 @@ export function computePreviewGeometry({size,inputs}){
       wheelbase:inputs.wheelbase,
       bbDrop:inputs.bbDrop,
       chainstay:inputs.chainstay,
-      seatstay:inputs.seatstay,
+      seatstay:seatstayLength,
+      seatTubeLength,
       crank:inputs.crankLength,
       forkOffset:inputs.forkOffset,
       headAngleDeg:haDeg,
