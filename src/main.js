@@ -380,7 +380,7 @@ function renderMetrics(){
     <article><b>Wheelbase</b><strong>${i.wheelbase.toFixed(1)} mm</strong><small>Front centre ${d.frontCentre.toFixed(1)} mm</small></article>
     <article><b>BB height</b><strong>${d.bbHeight.toFixed(1)} mm</strong><small>BB drop ${i.bbDrop} mm</small></article>
     <article><b>Crank ground clr.</b><strong>${d.crankGroundClearance.toFixed(1)} mm</strong><small>Crank ${i.crankLength} mm</small></article>
-    <article><b>Tube profile</b><strong>${familyLabel(i.profile.family)}</strong><small>${i.profile.chord.toFixed(1)} × ${i.profile.thickness.toFixed(1)} mm · rot ${i.profile.rotationDeg.toFixed(1)}°</small></article>`;
+    <article><b>${memberLabel(activeFrameMember)}</b><strong>${familyLabel(i.profile.family)}</strong><small>${i.profile.chord.toFixed(1)} × ${i.profile.thickness.toFixed(1)} mm · rot ${i.profile.rotationDeg.toFixed(1)}°</small></article>`;
 }
 
 function seedKammFromStation({resetLambda=false,markClean=true}={}){
@@ -481,6 +481,18 @@ function renderTubeDesigner(){
   $("stationO").value=Math.round(station*100)+"%";
   updateFamilyVisibility();
 
+  const member=canonicalMemberId(activeFrameMember);
+  const label=memberLabel(member);
+  const reference=memberSectionSpec(member,station,baseline);
+  const note=$("memberAuthorityNote");
+  if(note)note.textContent=member==="DOWN_TUBE"
+    ?"Down tube uses the controlled K75 station family. Edited values remain a development override until CAD is regenerated."
+    :member==="SEATPOST"
+      ?"Seatpost is a separate 27.2 mm component envelope; it is not fused into the monocoque frame."
+      :label+" uses a member-specific development section. Exact joint closure remains the loaded STEP authority.";
+  const sweep=$("exportStationSweep");
+  if(sweep)sweep.disabled=member!=="DOWN_TUBE";
+
   const ctx=$("kammCanvas").getContext("2d");
   ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
   try{
@@ -511,29 +523,31 @@ function renderTubeDesigner(){
 
     const i=inputs();
     const wall=uniformWallEstimate(p,{wallThicknessMm:i.profile.wallThicknessMm,densityGcm3:i.profile.densityGcm3});
-    const k=k75SectionAt(baseline,station);
     const kammLine=p.family==="KAMM_NACA"
       ?`parent chord ${p.parentChord.toFixed(3)} mm · λ ${p.lambda.toFixed(3)} · tail ${p.tailThickness.toFixed(2)} mm · tail/t ${(p.tailThicknessRatio*100).toFixed(1)}%`
       :p.family==="SUPERELLIPSE"
         ?`superellipse n ${p.exponent.toFixed(2)} · rotation ${p.rotationDeg.toFixed(1)}°`
         :`ellipse · rotation ${p.rotationDeg.toFixed(1)}°`;
+    const referenceMatch=profileMatchesSpec(i.profile,reference);
+    const relief=member==="DOWN_TUBE"?k75SectionAt(baseline,station).relief:null;
 
     $("kammStats").textContent=
-      `station ${(station*100).toFixed(0)}% | authority envelope ${k.length.toFixed(1)} × ${k.thickness.toFixed(1)} mm | relief ${k.relief.toFixed(2)} mm\n`+
-      `${familyLabel(p.family)} · design envelope ${p.bounds.width.toFixed(2)} × ${p.bounds.height.toFixed(2)} mm\n`+
+      `${label.toUpperCase()} · station ${(station*100).toFixed(0)}% | reference envelope ${reference.chord.toFixed(1)} × ${reference.thickness.toFixed(1)} mm${relief==null?"":" | relief "+relief.toFixed(2)+" mm"}\n`+
+      `${familyLabel(p.family)} · edited envelope ${p.bounds.width.toFixed(2)} × ${p.bounds.height.toFixed(2)} mm\n`+
       `${kammLine}\n`+
       `area ${p.area.toFixed(1)} mm² · perimeter ${p.perimeter.toFixed(1)} mm · centroid (${p.centroid.x.toFixed(2)}, ${p.centroid.y.toFixed(2)}) mm\n`+
       `Ix ${sci(p.ix)} · Iy ${sci(p.iy)} · Ixy ${sci(p.ixy)} mm⁴ · principal ${p.principalAngleDeg.toFixed(2)}°\n`+
       `uniform-wall estimate: ${wall.massPerMetreG.toFixed(1)} g/m @ ${wall.wallThicknessMm.toFixed(2)} mm, ${wall.densityGcm3.toFixed(2)} g/cm³\n`+
-      `controlled K75 station match: ${isKammBaselineForStation()?"YES":"NO — DEVELOPMENT OVERRIDE"}`;
+      `member reference match: ${referenceMatch?"YES":"NO — DEVELOPMENT OVERRIDE"}`;
 
-    const activeSurface=latestFrameSurfaceModel?.surfaces?.find(s=>s.id===activeFrameMember);
-    const activeBlock=activeSurface
-      ?`ACTIVE MEMBER   ${activeSurface.id}\nSURFACE AUTH.   ${activeSurface.authority}\nSURFACE AREA    ${activeSurface.surfaceAreaMm2.toFixed(0)} mm²\n\n`
+    const activeSurfaces=latestFrameSurfaceModel?.surfaces?.filter(s=>canonicalMemberId(s.memberGroup||s.id)===member)||[];
+    const surfaceArea=activeSurfaces.reduce((sum,s)=>sum+Number(s.surfaceAreaMm2||0),0);
+    const activeBlock=activeSurfaces.length
+      ?`ACTIVE MEMBER   ${label.toUpperCase()}\nSURFACES        ${activeSurfaces.map(s=>s.id).join(" / ")}\nSURFACE AREA    ${surfaceArea.toFixed(0)} mm²\n\n`
       :"";
     $("tubeEngineering").textContent=
       activeBlock+
-      `DT PROFILE EDITOR\n`+
+      `${label.toUpperCase()} PROFILE EDITOR\n`+
       `PROFILE FAMILY  ${familyLabel(p.family)}\n`+
       `ENVELOPE        ${p.bounds.width.toFixed(3)} × ${p.bounds.height.toFixed(3)} mm\n`+
       `AREA            ${p.area.toFixed(3)} mm²\n`+
@@ -543,7 +557,7 @@ function renderTubeDesigner(){
       `Jp (geom.)      ${sci(p.polarCentroid)} mm⁴\n`+
       `PRINCIPAL AXIS  ${p.principalAngleDeg.toFixed(3)}°\n`+
       `MASS EST.       ${wall.massPerMetreG.toFixed(1)} g/m\n`+
-      `CFD Cd / yaw    UNSOLVED\n`+
+      `CAD JOINT       ${stepLoaded?"STEP REFERENCE LOADED":"LOAD FRAMESET STEP"}\n`+
       `LAMINATE ABD    SEPARATE SOLVER GATE`;
   }catch(err){
     $("kammStats").textContent="PROFILE INVALID — "+err.message;
@@ -564,9 +578,10 @@ function profileExportMeta(){
   return {
     configuration:baseline.configuration_id,
     size,
+    member:canonicalMemberId(activeFrameMember),
     station:+$("station").value,
     status:"DEVELOPMENT_NOT_RELEASED",
-    authority_match:isKammBaselineForStation()
+    authority_match:memberIsAtReference(activeFrameMember)
   };
 }
 
@@ -597,20 +612,31 @@ function renderTrace(){
     `AXES: X fore/aft · Y transverse · Z up\n`+
     `DT/HT shifted E-K75 junction = datum zero\n`+
     `CURRENT: HA ${i.headAngleDeg.toFixed(1)}° · ΔX ${i.junctionDeltaX.toFixed(1)} / ΔY ${i.junctionDeltaY.toFixed(1)} / ΔZ ${i.junctionDeltaZ.toFixed(1)} mm\n`+
-    `TUBE: ${familyLabel(i.profile.family)} · ${i.profile.chord.toFixed(2)} × ${i.profile.thickness.toFixed(2)} mm · rot ${i.profile.rotationDeg.toFixed(2)}°\n`+
-    `AUTHORITY: ${isKammBaselineForStation(i)?"CONTROLLED K75 STATION MATCH":"DEVELOPMENT OVERRIDE"}\n`+
-    `LOFT: ${latestLoft?latestLoft.continuity+" · "+(latestLoft.authorityMatch?"CONTROLLED":"DEVELOPMENT"):"INVALID/UNAVAILABLE"}\n`+
+    `MEMBER: ${memberLabel(activeFrameMember).toUpperCase()} · ${familyLabel(i.profile.family)} · ${i.profile.chord.toFixed(2)} × ${i.profile.thickness.toFixed(2)} mm · rot ${i.profile.rotationDeg.toFixed(2)}°\n`+
+    `SECTION: ${memberIsAtReference(activeFrameMember)?"MEMBER REFERENCE MATCH":"DEVELOPMENT OVERRIDE"}\n`+
+    `LOFT: ${latestLoft?latestLoft.continuity+" · "+(latestLoft.authorityMatch?"CONTROLLED DT":"DEVELOPMENT DT"):"INVALID/UNAVAILABLE"}\n`+
     `DSS+: ${i.seatstayDropMm>0?i.seatstayDropMm.toFixed(1)+" mm DROP · DEVELOPMENT":"0 mm · UNFROZEN"}\n`+
     `DATUM OVERRIDES: ${hasDatumOverrides()?"ACTIVE":"NONE"}\n`+
-    `VISUAL: VAEA surfaces = live development geometry; grey = STEP reference\n`+
+    `VISUAL: ${stepLoaded?"STEP = primary monocoque; cyan = selected development member":"development envelope only; load STEP for exact monocoque"}\n`+
     `RESULT FIELD: ${resultPayload?.field||"UNSOLVED"}`;
 }
 
 function renderPreviewBadge(){
   const b=$("previewBadge");
-  if(!stepLoaded){b.textContent="LIVE PREVIEW · NO STEP";b.className="preview-badge";}
-  else if(state.cad.status==="SOLVED"){b.textContent="STEP REFERENCE + LIVE PREVIEW";b.className="preview-badge solved";}
-  else{b.textContent="LIVE PREVIEW · CAD STALE";b.className="preview-badge stale";}
+  const source=$("stepSource");
+  if(!stepLoaded){
+    b.textContent="DEVELOPMENT ENVELOPE · LOAD STEP";
+    b.className="preview-badge";
+    if(source)source.textContent="Exact monocoque source: "+DEFAULT_STEP_ASSET.split("/").at(-1);
+  }else if(state.cad.status==="SOLVED"){
+    b.textContent="STEP PRIMARY · "+(stepReferenceMeta?.size||size);
+    b.className="preview-badge solved";
+    if(source)source.textContent=(stepReferenceMeta?.fileName||"STEP")+" · frame/fork/seatpost B-rep reference";
+  }else{
+    b.textContent="STEP REFERENCE · CAD STALE";
+    b.className="preview-badge stale";
+    if(source)source.textContent=(stepReferenceMeta?.fileName||"STEP")+" · reference only; controls or selected size differ";
+  }
 }
 
 function renderDashboardCompanion(){
