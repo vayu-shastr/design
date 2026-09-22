@@ -9,6 +9,10 @@ import {
 } from "./engines/tube-profile.js";
 import {buildK75Loft,loftToObj,loftToStl,loftToJson} from "./engines/tube-loft.js";
 import {buildVaeaFrameSurfaces} from "./engines/frame-surfaces.js";
+import {
+  FRAME_MEMBER_LIBRARY,canonicalMemberId,memberLabel,
+  memberSectionSpec,createMemberDrafts,profileMatchesSpec
+} from "./engines/member-profiles.js";
 import {computePreviewGeometry,EDITABLE_DATUMS} from "./engines/preview-geometry.js";
 import {StepViewer} from "./viewer/step-viewer.js";
 import {VayuBridge} from "./integrations/bridge-client.js";
@@ -24,14 +28,17 @@ let latestLoft=null;
 let latestFrameSurfaceModel=null;
 let latestPreview=null;
 let activeFrameMember="DOWN_TUBE";
+let memberDrafts=createMemberDrafts(baseline);
 let selectedDatum="bb";
 let datumOverrides={};
 let loftError=null;
+let stepReferenceMeta=null;
+const DEFAULT_STEP_ASSET=(import.meta.env.BASE_URL||"/")+"cad/VELOXIS_R539_EK75_M_R4_POLISHED_VISUAL_FRAMESET.step";
 
 const viewer=new StepViewer($("viewport"),{
   onSelect:sel=>{
     $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\n\nClick another component to change selection.`;
-    if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.name);
+    if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.memberGroup||sel.name);
     if(sel.kind==="DATUM_POINT"&&sel.datumKey){
       selectedDatum=sel.datumKey;
       $("datumSelect").value=selectedDatum;
@@ -68,6 +75,7 @@ function loadSize(s){
   $("wheelbase").value=g.wheelbase_reference;
   $("chainstay").value=g.cs;
   $("seatstay").value=500;
+  $("seatTubeLength").value=g.seat_tube;
   $("bbDrop").value=g.bb_drop;
   $("crank").value=g.crank;
   $("offset").value=g.fork_offset;
@@ -80,13 +88,11 @@ function loadSize(s){
   selectedDatum="bb";
   $("datumSelect").value=selectedDatum;
   syncDatumInputs();
-  $("profileFamily").value="KAMM_NACA";
-  $("superExp").value=2.5;
-  $("profileRotation").value=0;
+  memberDrafts=createMemberDrafts(baseline,+$("station").value||.35);
   $("profilePreset").value="";
-  seedKammFromStation({resetLambda:true});
+  loadMemberIntoEditor(activeFrameMember);
   updateFamilyVisibility();
-  geometryChanged("size/baseline reset");
+  geometryChanged("size/baseline reset",{captureMember:false});
 }
 
 function inputs(){
@@ -95,6 +101,7 @@ function inputs(){
     wheelbase:+$("wheelbase").value,
     chainstay:+$("chainstay").value,
     seatstay:+$("seatstay").value,
+    seatTubeLength:+$("seatTubeLength").value,
     bbDrop:+$("bbDrop").value,
     crankLength:+$("crank").value,
     pedalThickness:0,
@@ -119,13 +126,66 @@ function inputs(){
   };
 }
 
-function isKammBaselineForStation(i=inputs()){
-  const k=k75SectionAt(baseline,i.station);
-  return i.profile.family==="KAMM_NACA"
-    && approx(i.profile.chord,k.length,.05)
-    && approx(i.profile.thickness,k.thickness,.05)
-    && approx(i.profile.lambda,baseline.k75.lambda,.0005)
-    && approx(i.profile.rotationDeg,0,.0005);
+function editorProfileConfig(){
+  const i=inputs();
+  return {
+    family:i.profile.family,
+    chord:i.profile.chord,
+    thickness:i.profile.thickness,
+    lambda:i.profile.lambda,
+    exponent:i.profile.exponent,
+    rotationDeg:i.profile.rotationDeg
+  };
+}
+
+function loadMemberIntoEditor(memberId,{station=null}={}){
+  const member=canonicalMemberId(memberId);
+  const draft=memberDrafts[member]||{
+    station:Number(station??$("station").value??.35),
+    profile:memberSectionSpec(member,Number(station??$("station").value??.35),baseline),
+    dirty:false
+  };
+  memberDrafts[member]=draft;
+  $("station").value=Number(station??draft.station);
+  const p=draft.profile||memberSectionSpec(member,+$("station").value,baseline);
+  $("profileFamily").value=p.family;
+  $("kammChord").value=Number(p.chord).toFixed(2);
+  $("kammThickness").value=Number(p.thickness).toFixed(2);
+  $("kammLambda").value=Number(p.lambda??.75).toFixed(3);
+  $("superExp").value=Number(p.exponent??2.5).toFixed(2);
+  $("profileRotation").value=Number(p.rotationDeg??0).toFixed(2);
+  $("profilePreset").value="";
+  updateFamilyVisibility();
+}
+
+function captureActiveMemberDraft({dirty=true}={}){
+  const member=canonicalMemberId(activeFrameMember);
+  const existing=memberDrafts[member]||{};
+  memberDrafts[member]={
+    ...existing,
+    station:+$("station").value,
+    profile:editorProfileConfig(),
+    dirty:dirty||Boolean(existing.dirty)
+  };
+  return memberDrafts[member];
+}
+
+function memberDraft(memberId){
+  const member=canonicalMemberId(memberId);
+  if(member===activeFrameMember){
+    return {station:+$("station").value,profile:editorProfileConfig(),dirty:Boolean(memberDrafts[member]?.dirty)};
+  }
+  return memberDrafts[member];
+}
+
+function memberIsAtReference(memberId,draft=memberDraft(memberId)){
+  if(!draft)return true;
+  const spec=memberSectionSpec(memberId,draft.station,baseline);
+  return profileMatchesSpec(draft.profile,spec);
+}
+
+function isKammBaselineForStation(){
+  return memberIsAtReference("DOWN_TUBE");
 }
 
 function loftInputs(){
@@ -140,14 +200,35 @@ function loftInputs(){
   };
 }
 
-function isExactControlledLoftOverride(i=inputs()){
-  const row=baseline.k75.section_morph.find(r=>Math.abs(Number(r[0])-i.station)<1e-8);
+function isExactControlledLoftOverride(draft=memberDraft("DOWN_TUBE")){
+  if(!draft)return false;
+  const row=baseline.k75.section_morph.find(r=>Math.abs(Number(r[0])-draft.station)<1e-8);
+  const p=draft.profile;
   return !!row
-    && i.profile.family==="KAMM_NACA"
-    && approx(i.profile.chord,Number(row[1]),.05)
-    && approx(i.profile.thickness,Number(row[2]),.05)
-    && approx(i.profile.lambda,baseline.k75.lambda,.0005)
-    && approx(i.profile.rotationDeg,0,.0005);
+    && p.family==="KAMM_NACA"
+    && approx(p.chord,Number(row[1]),.05)
+    && approx(p.thickness,Number(row[2]),.05)
+    && approx(p.lambda,baseline.k75.lambda,.0005)
+    && approx(p.rotationDeg,0,.0005);
+}
+
+function hasMemberShapeOverrides(){
+  return Object.entries(memberDrafts).some(([member,draft])=>draft?.dirty&&!memberIsAtReference(member,draft));
+}
+
+function currentMemberOverrides(){
+  if(!loftInputs().useCurrent)return {};
+  const overrides={};
+  for(const [member,draft] of Object.entries(memberDrafts)){
+    if(!draft?.dirty)continue;
+    const profile=buildTubeProfile({...draft.profile,samples:180});
+    overrides[member]={
+      station:draft.station,
+      profile,
+      authorityMatch:member==="DOWN_TUBE"&&isExactControlledLoftOverride(draft)
+    };
+  }
+  return overrides;
 }
 
 function hasDatumOverrides(){
@@ -158,7 +239,7 @@ function loftGeometryIsBridgeSafe(){
   const li=loftInputs();
   return li.continuity==="C2"
     && approx(li.twistDeg,0,.0005)
-    && !li.useCurrent
+    && !hasMemberShapeOverrides()
     && !hasDatumOverrides()
     && approx(+$("seatstayDrop").value,0,.0005)
     && approx(+$("headAngle").value,currentSize().ha,.05);
@@ -168,6 +249,7 @@ function isBaselineVariant(){
   const i=inputs(),g=currentSize();
   return approx(i.wheelbase,g.wheelbase_reference,.05)
     && approx(i.chainstay,g.cs,.05)
+    && approx(i.seatTubeLength,g.seat_tube,.05)
     && approx(i.bbDrop,g.bb_drop,.05)
     && approx(i.crankLength,g.crank,.05)
     && approx(i.forkOffset,g.fork_offset,.05)
@@ -177,22 +259,18 @@ function isBaselineVariant(){
     && approx(i.junctionDeltaZ,0)
     && approx(i.seatstayDropMm,0,.05)
     && !hasDatumOverrides()
-    && isKammBaselineForStation(i)
+    && !hasMemberShapeOverrides()
+    && isKammBaselineForStation()
     && loftGeometryIsBridgeSafe();
 }
 
-function currentDownTubeOverride(i=inputs(),li=loftInputs()){
-  return li.useCurrent?{
-    station:i.station,
-    profile:currentTubeProfile(),
-    authorityMatch:isExactControlledLoftOverride(i)
-  }:null;
+function currentDownTubeOverride(){
+  return currentMemberOverrides().DOWN_TUBE||null;
 }
 
 function currentLoft(preview){
-  const i=inputs();
   const li=loftInputs();
-  const override=currentDownTubeOverride(i,li);
+  const override=currentDownTubeOverride();
   return buildK75Loft({
     baseline,
     start:preview.nodes.bb,
@@ -209,6 +287,7 @@ function updateVisualPreview(){
   const i=inputs();
   const preview=computePreviewGeometry({size:currentSize(),inputs:i});
   latestPreview=preview;
+  $("seatstay").value=preview.dimensions.seatstay.toFixed(1);
   viewer.updatePreview(preview,{
     dirty:state.cad.status!=="SOLVED",
     tyreHeight:i.tyre.inflatedHeight,
@@ -217,12 +296,13 @@ function updateVisualPreview(){
   });
   const li=loftInputs();
   try{
-    const override=currentDownTubeOverride(i,li);
+    const memberOverrides=currentMemberOverrides();
     latestLoft=currentLoft(preview);
     latestFrameSurfaceModel=buildVaeaFrameSurfaces({
       baseline,
       preview,
-      downTubeOverride:override,
+      downTubeOverride:memberOverrides.DOWN_TUBE||null,
+      memberOverrides,
       continuity:li.continuity,
       downTubeRingCount:li.ringCount,
       downTubePoints:li.pointsPerRing,
@@ -235,7 +315,7 @@ function updateVisualPreview(){
       wireframe:li.wireframe,
       opacity:.91
     });
-    viewer.highlightFrameMember(activeFrameMember);
+    viewer.highlightFrameMember(activeFrameMember,{notify:false});
   }catch(err){
     latestLoft=null;
     latestFrameSurfaceModel=null;
@@ -245,7 +325,8 @@ function updateVisualPreview(){
   }
 }
 
-function geometryChanged(reason="geometry edited"){
+function geometryChanged(reason="geometry edited",{captureMember=false}={}){
+  if(captureMember)captureActiveMemberDraft({dirty:true});
   invalidateFrom(state,"geometry",reason);
   resultPayload=null;
   $("profilePreset").value="";
@@ -302,11 +383,20 @@ function renderMetrics(){
     <article><b>Tube profile</b><strong>${familyLabel(i.profile.family)}</strong><small>${i.profile.chord.toFixed(1)} × ${i.profile.thickness.toFixed(1)} mm · rot ${i.profile.rotationDeg.toFixed(1)}°</small></article>`;
 }
 
-function seedKammFromStation({resetLambda=false}={}){
-  const k=k75SectionAt(baseline,+$("station").value);
-  $("kammChord").value=k.length.toFixed(2);
-  $("kammThickness").value=k.thickness.toFixed(2);
-  if(resetLambda)$("kammLambda").value=baseline.k75.lambda.toFixed(2);
+function seedKammFromStation({resetLambda=false,markClean=true}={}){
+  const station=+$("station").value;
+  const p=memberSectionSpec(activeFrameMember,station,baseline);
+  $("profileFamily").value=p.family;
+  $("kammChord").value=p.chord.toFixed(2);
+  $("kammThickness").value=p.thickness.toFixed(2);
+  if(resetLambda||p.family==="KAMM_NACA")$("kammLambda").value=Number(p.lambda??.75).toFixed(3);
+  $("superExp").value=Number(p.exponent??2.5).toFixed(2);
+  $("profileRotation").value=Number(p.rotationDeg??0).toFixed(2);
+  memberDrafts[activeFrameMember]={
+    station,
+    profile:editorProfileConfig(),
+    dirty:!markClean
+  };
 }
 
 function currentTubeProfile(){
