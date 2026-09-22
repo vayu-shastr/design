@@ -1,5 +1,6 @@
 import {buildTubeProfile,polygonEngineeringProperties} from "./tube-profile.js";
 import {buildK75Loft,radialResampleProfile,loftBlend} from "./tube-loft.js";
+import {FRAME_MEMBER_LIBRARY,canonicalMemberId,withMemberSectionOverride} from "./member-profiles.js";
 
 const clamp01=v=>Math.max(0,Math.min(1,Number(v)));
 const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
@@ -12,9 +13,7 @@ const triArea=(a,b,c)=>.5*len(cross(sub(b,a),sub(c,a)));
 
 function pathPoint(points,t){
   const q=clamp01(t);
-  if(points.length===2){
-    return add(points[0],mul(sub(points[1],points[0]),q));
-  }
+  if(points.length===2)return add(points[0],mul(sub(points[1],points[0]),q));
   if(points.length===3){
     const a=(1-q)*(1-q),b=2*(1-q)*q,c=q*q;
     return add(add(mul(points[0],a),mul(points[1],b)),mul(points[2],c));
@@ -41,6 +40,13 @@ function pathTangent(points,t){
     return norm(add(add(a,b),c));
   }
   throw new Error("surface path requires 2-4 control points");
+}
+
+function extendPath(points,startMm=0,endMm=0){
+  const out=points.map(p=>({...p}));
+  if(startMm)out[0]=add(out[0],mul(pathTangent(points,0),-Number(startMm)));
+  if(endMm)out[out.length-1]=add(out.at(-1),mul(pathTangent(points,1),Number(endMm)));
+  return out;
 }
 
 function sectionProfile(spec,samples){
@@ -103,13 +109,16 @@ function rotateBasis(basis,tangent,angleDeg){
 
 export function buildMemberSurface({
   id,
+  memberGroup=id,
   path,
   sections,
   continuity="C2",
   ringCount=21,
   pointsPerRing=48,
   twistDeg=0,
-  authority="DEVELOPMENT_SURFACE"
+  authority="DEVELOPMENT_SURFACE",
+  role="MEMBER_SURFACE",
+  relatedMembers=[]
 }){
   const ringsN=Math.max(3,Math.min(160,Math.round(Number(ringCount))));
   const ptsN=Math.max(24,Math.min(160,Math.round(Number(pointsPerRing))));
@@ -148,8 +157,11 @@ export function buildMemberSurface({
   }
 
   return {
-    schema:"veloxis.frame-member-surface.v1",
+    schema:"veloxis.frame-member-surface.v2",
     id,
+    memberGroup:canonicalMemberId(memberGroup),
+    role,
+    relatedMembers:relatedMembers.map(canonicalMemberId),
     authority,
     continuity,
     ringCount:ringsN,
@@ -162,7 +174,8 @@ export function buildMemberSurface({
       thicknessMm:Number(c.thickness),
       lambda:c.lambda??null,
       exponent:c.exponent??null,
-      rotationDeg:c.rotationDeg??0
+      rotationDeg:c.rotationDeg??0,
+      authority:c.authority??null
     })),
     sectionAreaEnvelopeMm2:{min:minArea,max:maxArea},
     surfaceAreaMm2,
@@ -171,10 +184,64 @@ export function buildMemberSurface({
   };
 }
 
+export function buildJunctionBlendSurface({
+  id,
+  center,
+  radii,
+  relatedMembers,
+  stacks=12,
+  slices=36
+}){
+  const ringsN=Math.max(6,Math.round(stacks));
+  const ptsN=Math.max(20,Math.round(slices));
+  const vertices=[],indices=[];
+  const rx=Number(radii.x),ry=Number(radii.y),rz=Number(radii.z);
+  for(let i=0;i<=ringsN;i++){
+    const phi=-Math.PI/2+Math.PI*i/ringsN;
+    const cp=Math.cos(phi),sp=Math.sin(phi);
+    for(let j=0;j<ptsN;j++){
+      const theta=2*Math.PI*j/ptsN;
+      const ct=Math.cos(theta),st=Math.sin(theta);
+      vertices.push(
+        center.x+rx*cp*ct,
+        center.y+ry*cp*st,
+        center.z+rz*sp
+      );
+    }
+  }
+  for(let i=0;i<ringsN;i++){
+    for(let j=0;j<ptsN;j++){
+      const j2=(j+1)%ptsN;
+      const a=i*ptsN+j,b=i*ptsN+j2,c=(i+1)*ptsN+j2,d=(i+1)*ptsN+j;
+      indices.push(a,b,c,a,c,d);
+    }
+  }
+  return {
+    schema:"veloxis.frame-member-surface.v2",
+    id,
+    memberGroup:"MONOCOQUE",
+    role:"JUNCTION_BLEND",
+    relatedMembers:relatedMembers.map(canonicalMemberId),
+    authority:"DEVELOPMENT_BLEND_ENVELOPE",
+    continuity:"G2_VISUAL_ENVELOPE",
+    ringCount:ringsN+1,
+    pointsPerRing:ptsN,
+    path:[center],
+    controls:[],
+    sectionAreaEnvelopeMm2:{min:0,max:0},
+    surfaceAreaMm2:4*Math.PI*Math.pow((rx*ry)**1.6+(rx*rz)**1.6+(ry*rz)**1.6,1/1.6)/3**(1/1.6),
+    vertices,
+    indices
+  };
+}
+
 function asSurfaceFromK75(loft){
   return {
-    schema:"veloxis.frame-member-surface.v1",
+    schema:"veloxis.frame-member-surface.v2",
     id:"DOWN_TUBE",
+    memberGroup:"DOWN_TUBE",
+    role:"MEMBER_SURFACE",
+    relatedMembers:[],
     authority:loft.authorityMatch?"CONTROLLED_K75_SURFACE":"DEVELOPMENT_OVERRIDE",
     continuity:loft.continuity,
     ringCount:loft.ringCount,
@@ -189,11 +256,16 @@ function asSurfaceFromK75(loft){
 }
 
 function p(node,y=0){return {x:node.x,y:node.y+y,z:node.z};}
+function sectionsFor(member,overrides){
+  const base=FRAME_MEMBER_LIBRARY[member].sections;
+  return withMemberSectionOverride(member,base,overrides?.[member]);
+}
 
 export function buildVaeaFrameSurfaces({
   baseline,
   preview,
   downTubeOverride=null,
+  memberOverrides={},
   continuity="C2",
   downTubeRingCount=41,
   downTubePoints=72,
@@ -201,6 +273,7 @@ export function buildVaeaFrameSurfaces({
 }){
   const n=preview.nodes;
   const surfaces=[];
+  const dtOverride=memberOverrides.DOWN_TUBE||downTubeOverride;
 
   const dt=buildK75Loft({
     baseline,
@@ -210,38 +283,29 @@ export function buildVaeaFrameSurfaces({
     ringCount:downTubeRingCount,
     pointsPerRing:downTubePoints,
     twistDeg:downTubeTwistDeg,
-    override:downTubeOverride
+    override:dtOverride
   });
   surfaces.push(asSurfaceFromK75(dt));
 
   surfaces.push(buildMemberSurface({
-    id:"TOP_TUBE",
-    path:[n.seatTop,n.headTop],
+    id:"TOP_TUBE",memberGroup:"TOP_TUBE",
+    path:extendPath([n.seatTop,n.headTop],18,22),
     continuity:"C2",
-    sections:[
-      {station:0,family:"SUPERELLIPSE",chord:70.4,thickness:22,exponent:2.7},
-      {station:1,family:"SUPERELLIPSE",chord:80,thickness:25,exponent:2.8}
-    ]
+    sections:sectionsFor("TOP_TUBE",memberOverrides)
   }));
 
   surfaces.push(buildMemberSurface({
-    id:"SEAT_TUBE",
-    path:[n.bb,n.seatTop],
+    id:"SEAT_TUBE",memberGroup:"SEAT_TUBE",
+    path:extendPath([n.bb,n.seatTop],20,24),
     continuity:"C2",
-    sections:[
-      {station:0,family:"KAMM_NACA",chord:84,thickness:28,lambda:.75},
-      {station:1,family:"KAMM_NACA",chord:66,thickness:22,lambda:.75}
-    ]
+    sections:sectionsFor("SEAT_TUBE",memberOverrides)
   }));
 
   surfaces.push(buildMemberSurface({
-    id:"HEAD_TUBE",
-    path:[n.headBottom,n.headTop],
+    id:"HEAD_TUBE",memberGroup:"HEAD_TUBE",
+    path:extendPath([n.headBottom,n.headTop],30,24),
     continuity:"C2",
-    sections:[
-      {station:0,family:"ELLIPSE",chord:50,thickness:46},
-      {station:1,family:"ELLIPSE",chord:48,thickness:44}
-    ]
+    sections:sectionsFor("HEAD_TUBE",memberOverrides)
   }));
 
   const rearLeft=p(n.rear,-64),rearRight=p(n.rear,64);
@@ -257,11 +321,9 @@ export function buildVaeaFrameSurfaces({
     ["CHAINSTAY_R",[rearRight,chainMidRight,bbRight]]
   ]){
     surfaces.push(buildMemberSurface({
-      id,path,continuity:"C2",ringCount:25,pointsPerRing:40,
-      sections:[
-        {station:0,family:"SUPERELLIPSE",chord:17,thickness:11,exponent:2.6},
-        {station:1,family:"SUPERELLIPSE",chord:25,thickness:16,exponent:2.8}
-      ]
+      id,memberGroup:"CHAINSTAY",path:extendPath(path,10,18),
+      continuity:"C2",ringCount:25,pointsPerRing:40,
+      sections:sectionsFor("CHAINSTAY",memberOverrides)
     }));
   }
 
@@ -270,11 +332,9 @@ export function buildVaeaFrameSurfaces({
     ["SEATSTAY_R",[rearRight,seatMidRight,seatRight]]
   ]){
     surfaces.push(buildMemberSurface({
-      id,path,continuity:"C2",ringCount:25,pointsPerRing:40,
-      sections:[
-        {station:0,family:"SUPERELLIPSE",chord:14,thickness:9,exponent:2.5},
-        {station:1,family:"SUPERELLIPSE",chord:20,thickness:12,exponent:2.7}
-      ]
+      id,memberGroup:"SEATSTAY",path:extendPath(path,10,18),
+      continuity:"C2",ringCount:25,pointsPerRing:40,
+      sections:sectionsFor("SEATSTAY",memberOverrides)
     }));
   }
 
@@ -287,18 +347,15 @@ export function buildVaeaFrameSurfaces({
     ["FORK_BLADE_R",[crownRight,forkMidRight,frontRight]]
   ]){
     surfaces.push(buildMemberSurface({
-      id,path,continuity:"C2",ringCount:31,pointsPerRing:44,
-      sections:[
-        {station:0,family:"SUPERELLIPSE",chord:30,thickness:17,exponent:2.7},
-        {station:.6,family:"SUPERELLIPSE",chord:24,thickness:14,exponent:2.6},
-        {station:1,family:"SUPERELLIPSE",chord:18,thickness:11,exponent:2.5}
-      ]
+      id,memberGroup:"FORK",path:extendPath(path,16,12),
+      continuity:"C2",ringCount:31,pointsPerRing:44,
+      sections:sectionsFor("FORK",memberOverrides)
     }));
   }
 
   surfaces.push(buildMemberSurface({
-    id:"FORK_CROWN",
-    path:[crownLeft,crownRight],
+    id:"FORK_CROWN",memberGroup:"FORK",
+    path:extendPath([crownLeft,crownRight],10,10),
     continuity:"C1",ringCount:13,pointsPerRing:40,
     sections:[
       {station:0,family:"SUPERELLIPSE",chord:26,thickness:19,exponent:2.8},
@@ -308,19 +365,47 @@ export function buildVaeaFrameSurfaces({
   }));
 
   surfaces.push(buildMemberSurface({
-    id:"BB_SHELL",
+    id:"BB_SHELL",memberGroup:"MONOCOQUE",
     path:[p(n.bb,-42.75),p(n.bb,42.75)],
     continuity:"C1",ringCount:9,pointsPerRing:48,
+    role:"JUNCTION_STRUCTURE",
+    relatedMembers:["DOWN_TUBE","SEAT_TUBE","CHAINSTAY"],
     sections:[
       {station:0,family:"ELLIPSE",chord:48,thickness:48},
       {station:1,family:"ELLIPSE",chord:48,thickness:48}
     ]
   }));
 
+  const seatAxis=norm(sub(n.seatTop,n.bb));
+  surfaces.push(buildMemberSurface({
+    id:"SEATPOST",memberGroup:"SEATPOST",
+    path:[add(n.seatTop,mul(seatAxis,-95)),add(n.seatTop,mul(seatAxis,180))],
+    continuity:"C1",ringCount:17,pointsPerRing:40,
+    authority:"COMPONENT_ENVELOPE",
+    sections:sectionsFor("SEATPOST",memberOverrides)
+  }));
+
+  const headLower={
+    x:(n.headBottom.x+n.junction.x)/2,
+    y:(n.headBottom.y+n.junction.y)/2,
+    z:(n.headBottom.z+n.junction.z)/2
+  };
+  for(const blend of [
+    {id:"MONOCOQUE_BB_BLEND",center:n.bb,radii:{x:55,y:48,z:43},relatedMembers:["DOWN_TUBE","SEAT_TUBE","CHAINSTAY"]},
+    {id:"MONOCOQUE_SEAT_CLUSTER",center:n.seatTop,radii:{x:38,y:29,z:40},relatedMembers:["TOP_TUBE","SEAT_TUBE","SEATSTAY"]},
+    {id:"MONOCOQUE_DSS_CLUSTER",center:n.seatstayAttach,radii:{x:29,y:31,z:34},relatedMembers:["SEAT_TUBE","SEATSTAY"]},
+    {id:"MONOCOQUE_HEAD_LOWER",center:headLower,radii:{x:46,y:32,z:51},relatedMembers:["DOWN_TUBE","HEAD_TUBE","FORK"]},
+    {id:"MONOCOQUE_HEAD_UPPER",center:n.headTop,radii:{x:39,y:30,z:37},relatedMembers:["TOP_TUBE","HEAD_TUBE"]},
+    {id:"MONOCOQUE_REAR_L",center:rearLeft,radii:{x:22,y:18,z:21},relatedMembers:["CHAINSTAY","SEATSTAY"]},
+    {id:"MONOCOQUE_REAR_R",center:rearRight,radii:{x:22,y:18,z:21},relatedMembers:["CHAINSTAY","SEATSTAY"]}
+  ])surfaces.push(buildJunctionBlendSurface(blend));
+
   return {
-    schema:"veloxis.vaea-frame-surfaces.v1",
+    schema:"veloxis.vaea-frame-surfaces.v2",
     status:"DEVELOPMENT_NOT_RELEASED",
-    authorityNote:"DOWN_TUBE may reproduce controlled K75 stations. TT 3.2:1, ST 3.0:1 KVF and DSS+ are development architecture surfaces until separately governed by VEDM.",
+    authorityNote:"The cyan model is a continuous visual development envelope. Exact monocoque B-rep closure is supplied only by the matching frame/fork/seatpost STEP assembly.",
+    jointStrategy:"extended member lofts plus overlapping G2 visual junction envelopes",
+    exactCadSource:"MATCHING_FRAME_FORK_SEATPOST_STEP_REQUIRED",
     architecture:{
       id:"VAEA_DEVELOPMENT_ARCHITECTURE",
       authority:"DEVELOPMENT_NOT_RELEASED",
