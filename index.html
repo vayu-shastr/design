@@ -55,9 +55,21 @@
         <label>Seat tube length <input id="seatTubeLength" type="number" min="250" step=".5"></label>
         <label>Seatstay (derived) <input id="seatstay" type="number" step=".1" disabled></label>
         <label>BB drop <input id="bbDrop" type="number" step=".1"></label>
+        <div class="panel-subtitle">T47i Bottom Bracket</div>
+        <label>Standard <input id="bbStandard" value="T47 internal" disabled></label>
+        <label>Shell width <input id="bbShellWidth" type="number" value="85.5" disabled></label>
+        <label>Thread nominal <input id="bbThreadNominal" type="number" value="47" disabled></label>
+        <label>Housing OD <input id="bbHousingOd" type="number" min="50" max="80" step=".5" value="54"></label>
+        <div id="bbStatus" class="architecture-status">T47i · M47 × 1 internal · 85.5 mm shell · housing OD development</div>
         <label>Crank <input id="crank" type="number" step=".5"></label>
         <label>Fork offset <input id="offset" type="number" step=".1"></label>
         <label>Head angle <input id="headAngle" type="number" min="60" max="80" step=".1"></label>
+        <div class="panel-subtitle">Integrated Headset</div>
+        <label>SHIS standard <input id="headsetStandard" value="IS42/28.6 | IS42/30" disabled></label>
+        <label>Upper bearing <input id="headsetUpper" value="41.8 × 30.15 × 8 mm" disabled></label>
+        <label>Lower bearing <input id="headsetLower" value="41.8 × 30.15 × 8 mm" disabled></label>
+        <label>Fork steerer <input id="headsetSteerer" value="Ø28.6 straight · Ø30 crown seat" disabled></label>
+        <div id="headsetStatus" class="architecture-status">STEP-matched straight 1⅛″ · IS42 upper/lower · supplier unfrozen</div>
       </section>
 
       <section id="datumPanel" class="panel compact-panel">
@@ -91,6 +103,8 @@
           <div><b>TT</b><span>3.2:1 aero</span><small>development surface</small></div>
           <div><b>ST</b><span>3.0:1 KVF</span><small>development surface</small></div>
           <div><b>DSS+</b><span>Dropped seatstay</span><small>drop dimension unfrozen</small></div>
+          <div><b>HT</b><span>IS42 / IS42</span><small>straight 1⅛″ integrated seats</small></div>
+          <div><b>BB</b><span>T47i · 85.5</span><small>M47 × 1 internal interface</small></div>
         </div>
       </section>
 

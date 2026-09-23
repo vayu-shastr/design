@@ -96,6 +96,62 @@ test("development frame includes seatpost and monocoque junction envelopes",()=>
   assert.match(model.exactCadSource,/STEP_REQUIRED/);
 });
 
+test("T47i bottom bracket uses the controlled 85.5 mm shell and truncates member paths at its housing",()=>{
+  const size=baseline.sizes.M;
+  const preview=computePreviewGeometry({size,inputs:sizeInputs(size)});
+  const model=buildVaeaFrameSurfaces({baseline,preview});
+  const bb=model.surfaces.find(s=>s.id==="BB_SHELL");
+  assert.ok(bb,"BB component missing");
+  assert.equal(bb.role,"BB_COMPONENT");
+  assert.equal(bb.standard,"T47_INTERNAL");
+  assert.equal(bb.shellWidthMm,85.5);
+  assert.equal(bb.threadNominalDiameterMm,47);
+  assert.equal(bb.threadPitchMm,1);
+  assert.equal(bb.path[1].y-bb.path[0].y,85.5);
+  assert.ok(bb.housingOuterDiameterMm>bb.threadNominalDiameterMm);
+  const dt=model.surfaces.find(s=>s.id==="DOWN_TUBE");
+  const st=model.surfaces.find(s=>s.id==="SEAT_TUBE");
+  const csL=model.surfaces.find(s=>s.id==="CHAINSTAY_L");
+  const radial=p=>Math.hypot(p.x-preview.nodes.bb.x,p.z-preview.nodes.bb.z);
+  assert.ok(Math.abs(radial(dt.path[0])-bb.housingOuterDiameterMm/2)<1e-8);
+  assert.ok(Math.abs(radial(st.path[0])-bb.housingOuterDiameterMm/2)<1e-8);
+  assert.equal(csL.path.at(-1).y,-42.75);
+  assert.equal(model.architecture.bottomBracket.exactClosure,"CAD_BOOLEAN_AND_G2_BLEND_REQUIRED");
+});
+
+test("STEP-matched straight 1-1/8 headset includes both bearing cartridges and crown-seat transition",()=>{
+  const size=baseline.sizes.M;
+  const preview=computePreviewGeometry({size,inputs:sizeInputs(size)});
+  const model=buildVaeaFrameSurfaces({baseline,preview});
+  const upper=model.surfaces.find(s=>s.id==="HEADSET_UPPER_BEARING");
+  const lower=model.surfaces.find(s=>s.id==="HEADSET_LOWER_BEARING");
+  const steerer=model.surfaces.find(s=>s.id==="FORK_STEERER");
+  const headTube=model.surfaces.find(s=>s.id==="HEAD_TUBE");
+  assert.ok(upper&&lower&&steerer,"headset component set is incomplete");
+  assert.equal(model.architecture.headset.standard,"IS42/28.6 | IS42/30");
+  assert.equal(model.architecture.headset.type,"INTEGRATED_STRAIGHT_1_1_8");
+  assert.equal(upper.position,"UPPER");
+  assert.equal(upper.outerDiameterMm,41.8);
+  assert.equal(upper.innerDiameterMm,30.15);
+  assert.equal(upper.axialWidthMm,8);
+  assert.equal(upper.interfaceDiameterMm,28.6);
+  assert.equal(lower.position,"LOWER");
+  assert.equal(lower.outerDiameterMm,41.8);
+  assert.equal(lower.innerDiameterMm,30.15);
+  assert.equal(lower.axialWidthMm,8);
+  assert.equal(lower.interfaceDiameterMm,30);
+  assert.equal(upper.supplierStatus,"UNFROZEN");
+  assert.equal(lower.supplierStatus,"UNFROZEN");
+  assert.deepEqual(headTube.path,[preview.nodes.headBottom,preview.nodes.headTop]);
+  assert.equal(steerer.controls[0].chordMm,30);
+  assert.equal(steerer.controls.at(-1).chordMm,28.6);
+  assert.equal(model.architecture.headset.forkSteerer.outerDiameterMm,28.6);
+  assert.equal(model.architecture.headset.forkSteerer.form,"STRAIGHT");
+  assert.ok(FRAME_MEMBER_LIBRARY.HEAD_TUBE.sections[0].thickness>lower.outerDiameterMm);
+  assert.ok(FRAME_MEMBER_LIBRARY.HEAD_TUBE.sections.at(-1).thickness>upper.outerDiameterMm);
+  assert.equal(model.architecture.headset.exactClosure,"SUPPLIER_DRAWING_AND_NATIVE_CAD_SEAT_VALIDATION_REQUIRED");
+});
+
 test("frame sizes regenerate true node geometry instead of reusing one frame",()=>{
   const xs=baseline.sizes.XS,xl=baseline.sizes.XL;
   const a=computePreviewGeometry({size:xs,inputs:sizeInputs(xs)});
