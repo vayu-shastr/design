@@ -162,8 +162,27 @@ export function memberSectionSpec(memberId,station,baseline){
 export function createMemberDrafts(baseline,station=.35){
   return Object.fromEntries(Object.keys(FRAME_MEMBER_LIBRARY).map(member=>[
     member,
-    {station:clamp01(station),profile:memberSectionSpec(member,station,baseline),dirty:false}
+    {member,station:clamp01(station),profile:memberSectionSpec(member,station,baseline),dirty:false}
   ]));
+}
+
+export function updateMemberDraft(drafts,memberId,nextDraft){
+  const member=canonicalMemberId(memberId);
+  if(!FRAME_MEMBER_LIBRARY[member])throw new Error("unsupported frame member: "+member);
+  const previous=drafts?.[member]||{};
+  const next=nextDraft||{};
+  const profile=next.profile??previous.profile;
+  if(!profile)throw new Error("member draft profile unavailable: "+member);
+  return {
+    ...(drafts||{}),
+    [member]:{
+      ...previous,
+      ...next,
+      member,
+      station:clamp01(next.station??previous.station??0),
+      profile:{...profile}
+    }
+  };
 }
 
 export function withMemberSectionOverride(memberId,sections,override){
