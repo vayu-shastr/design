@@ -100,6 +100,24 @@
     "housing_outer_diameter_status": "DEVELOPMENT_UNFROZEN",
     "requirement": "T47i threaded interface, 85.5 mm shell width. External monocoque housing diameter and insert interface require supplier/CAD closure."
   },
+  "headset": {
+    "standard": "IS42/28.6 | IS52/40",
+    "type": "INTEGRATED_TAPERED",
+    "upper_bearing_outer_diameter_mm": 41.8,
+    "upper_bearing_inner_diameter_mm": 30.15,
+    "upper_bearing_depth_mm": 8,
+    "upper_steerer_diameter_mm": 28.6,
+    "upper_inner_chamfer_deg": 36,
+    "upper_outer_chamfer_deg": 45,
+    "lower_bearing_outer_diameter_mm": 52,
+    "lower_bearing_inner_diameter_mm": 40,
+    "lower_bearing_depth_mm": 7,
+    "crown_race_seat_diameter_mm": 40,
+    "lower_inner_chamfer_deg": 45,
+    "lower_outer_chamfer_deg": 45,
+    "bearing_envelope_status": "DEVELOPMENT_REFERENCE_SUPPLIER_UNFROZEN",
+    "requirement": "Integrated tapered headset development basis. SHIS interfaces are IS42/28.6 upper and IS52/40 lower; cartridge depths and chamfers remain supplier-specific until released."
+  },
   "sizes": {
     "XS": {
       "stack": 520,
