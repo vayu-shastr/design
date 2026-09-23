@@ -191,7 +191,24 @@ export class StepViewer{
       const group=canonicalMemberId(surface.memberGroup||surface.id);
       const isControlled=String(surface.authority||"").includes("CONTROLLED");
       const isBlend=surface.role==="JUNCTION_BLEND"||surface.role==="JUNCTION_STRUCTURE";
-      const baseColor=isControlled?0x24bce8:(isBlend?0x245870:0x2c7698);
+      const isBearing=surface.role==="HEADSET_BEARING";
+      const baseColor=isBearing?0xd6a84a:(isControlled?0x24bce8:(isBlend?0x245870:0x2c7698));
+      const engineering=isBearing?{
+        standard:"IS42/28.6 | IS52/40",
+        position:surface.position,
+        bearing_od_mm:surface.outerDiameterMm,
+        bearing_id_mm:surface.innerDiameterMm,
+        axial_width_mm:surface.axialWidthMm,
+        steerer_interface_mm:surface.interfaceDiameterMm,
+        chamfer_deg:`${surface.innerChamferDeg} / ${surface.outerChamferDeg}`,
+        status:surface.supplierStatus
+      }:surface.role==="BB_COMPONENT"?{
+        standard:surface.standard,
+        shell_width_mm:surface.shellWidthMm,
+        thread:`M${surface.threadNominalDiameterMm} × ${surface.threadPitchMm}`,
+        housing_od_mm:surface.housingOuterDiameterMm,
+        status:surface.housingOuterDiameterStatus
+      }:null;
       const mat=new THREE.MeshPhysicalMaterial({
         color:baseColor,
         metalness:.02,
@@ -212,6 +229,7 @@ export class StepViewer{
         kind:"VAEA_FRAME_SURFACE",
         authority:surface.authority,
         surfaceAreaMm2:surface.surfaceAreaMm2,
+        engineering,
         baseColor
       };
       this.frameSurfaceRoot.add(mesh);
@@ -528,7 +546,8 @@ export class StepViewer{
       memberGroup:obj.userData.memberGroup??null,
       kind:obj.userData.kind||"mesh",
       meshIndex:obj.userData.meshIndex??null,
-      datumKey:obj.userData.datumKey??null
+      datumKey:obj.userData.datumKey??null,
+      engineering:obj.userData.engineering??null
     });
   }
 
