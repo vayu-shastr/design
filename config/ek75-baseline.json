@@ -91,6 +91,15 @@
       12
     ]
   },
+  "bottom_bracket": {
+    "standard": "T47_INTERNAL",
+    "shell_width_mm": 85.5,
+    "thread_nominal_diameter_mm": 47,
+    "thread_pitch_mm": 1,
+    "housing_outer_diameter_mm": 54,
+    "housing_outer_diameter_status": "DEVELOPMENT_UNFROZEN",
+    "requirement": "T47i threaded interface, 85.5 mm shell width. External monocoque housing diameter and insert interface require supplier/CAD closure."
+  },
   "sizes": {
     "XS": {
       "stack": 520,
