@@ -77,6 +77,10 @@ function loadSize(s){
   $("seatstay").value=500;
   $("seatTubeLength").value=g.seat_tube;
   $("bbDrop").value=g.bb_drop;
+  $("bbStandard").value="T47 internal";
+  $("bbShellWidth").value=baseline.bottom_bracket.shell_width_mm;
+  $("bbThreadNominal").value=baseline.bottom_bracket.thread_nominal_diameter_mm;
+  $("bbHousingOd").value=baseline.bottom_bracket.housing_outer_diameter_mm;
   $("crank").value=g.crank;
   $("offset").value=g.fork_offset;
   $("headAngle").value=g.ha;
@@ -103,6 +107,13 @@ function inputs(){
     seatstay:+$("seatstay").value,
     seatTubeLength:+$("seatTubeLength").value,
     bbDrop:+$("bbDrop").value,
+    bottomBracket:{
+      standard:"T47_INTERNAL",
+      shellWidthMm:+$("bbShellWidth").value,
+      threadNominalDiameterMm:+$("bbThreadNominal").value,
+      threadPitchMm:Number(baseline.bottom_bracket.thread_pitch_mm),
+      housingOuterDiameterMm:+$("bbHousingOd").value
+    },
     crankLength:+$("crank").value,
     pedalThickness:0,
     forkOffset:+$("offset").value,
@@ -253,6 +264,9 @@ function isBaselineVariant(){
     && approx(i.chainstay,g.cs,.05)
     && approx(i.seatTubeLength,g.seat_tube,.05)
     && approx(i.bbDrop,g.bb_drop,.05)
+    && approx(i.bottomBracket.shellWidthMm,baseline.bottom_bracket.shell_width_mm,.001)
+    && approx(i.bottomBracket.threadNominalDiameterMm,baseline.bottom_bracket.thread_nominal_diameter_mm,.001)
+    && approx(i.bottomBracket.housingOuterDiameterMm,baseline.bottom_bracket.housing_outer_diameter_mm,.05)
     && approx(i.crankLength,g.crank,.05)
     && approx(i.forkOffset,g.fork_offset,.05)
     && approx(i.headAngleDeg,g.ha,.05)
@@ -305,6 +319,7 @@ function updateVisualPreview(){
       preview,
       downTubeOverride:memberOverrides.DOWN_TUBE||null,
       memberOverrides,
+      bottomBracket:i.bottomBracket,
       continuity:li.continuity,
       downTubeRingCount:li.ringCount,
       downTubePoints:li.pointsPerRing,
@@ -383,6 +398,13 @@ function renderMetrics(){
     <article><b>BB height</b><strong>${d.bbHeight.toFixed(1)} mm</strong><small>BB drop ${i.bbDrop} mm</small></article>
     <article><b>Crank ground clr.</b><strong>${d.crankGroundClearance.toFixed(1)} mm</strong><small>Crank ${i.crankLength} mm</small></article>
     <article><b>${memberLabel(activeFrameMember)}</b><strong>${familyLabel(i.profile.family)}</strong><small>${i.profile.chord.toFixed(1)} × ${i.profile.thickness.toFixed(1)} mm · rot ${i.profile.rotationDeg.toFixed(1)}°</small></article>`;
+}
+
+function renderBottomBracket(){
+  const bb=inputs().bottomBracket;
+  $("bbStatus").textContent=
+    "T47i · M"+bb.threadNominalDiameterMm.toFixed(1)+" × "+bb.threadPitchMm.toFixed(1)+" internal · "+
+    bb.shellWidthMm.toFixed(1)+" mm shell · "+bb.housingOuterDiameterMm.toFixed(1)+" mm housing OD (development)";
 }
 
 function seedKammFromStation({resetLambda=false,markClean=true}={}){
@@ -697,6 +719,7 @@ function renderDashboardCompanion(){
 function render(){
   renderState();
   renderMetrics();
+  renderBottomBracket();
   renderDatumStudio();
   renderTubeDesigner();
   renderLoftStats();
@@ -721,7 +744,7 @@ function applyPreset(id){
 }
 
 $("size").addEventListener("change",e=>loadSize(e.target.value));
-["tyreW","tyreH","wheelbase","chainstay","seatstay","seatTubeLength","bbDrop","crank","offset","headAngle","junctionX","junctionY","junctionZ","seatstayDrop"].forEach(id=>{
+["tyreW","tyreH","wheelbase","chainstay","seatstay","seatTubeLength","bbDrop","bbHousingOd","crank","offset","headAngle","junctionX","junctionY","junctionZ","seatstayDrop"].forEach(id=>{
   $(id).addEventListener("input",()=>geometryChanged(id+" changed"));
 });
 ["profileFamily","kammChord","kammThickness","kammLambda","superExp","profileRotation"].forEach(id=>{
@@ -966,6 +989,7 @@ $("bridgeRun").addEventListener("click",async()=>{
 
 function syncMemberSelection(id){
   const next=canonicalMemberId(id);
+  if(!FRAME_MEMBER_LIBRARY[next])return false;
   if(FRAME_MEMBER_LIBRARY[activeFrameMember]){
     try{captureActiveMemberDraft({dirty:Boolean(memberDrafts[activeFrameMember]?.dirty)});}catch{}
   }
@@ -975,6 +999,7 @@ function syncMemberSelection(id){
     btn.classList.toggle("active",canonicalMemberId(btn.dataset.member)===activeFrameMember);
   });
   viewer.highlightFrameMember(activeFrameMember,{notify:false});
+  return true;
 }
 
 function setAnalysisView(name){
