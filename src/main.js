@@ -11,7 +11,7 @@ import {buildK75Loft,loftToObj,loftToStl,loftToJson} from "./engines/tube-loft.j
 import {buildVaeaFrameSurfaces} from "./engines/frame-surfaces.js";
 import {
   FRAME_MEMBER_LIBRARY,canonicalMemberId,memberLabel,
-  memberSectionSpec,createMemberDrafts,profileMatchesSpec
+  memberSectionSpec,createMemberDrafts,profileMatchesSpec,updateMemberDraft
 } from "./engines/member-profiles.js";
 import {computePreviewGeometry,EDITABLE_DATUMS} from "./engines/preview-geometry.js";
 import {StepViewer} from "./viewer/step-viewer.js";
@@ -145,7 +145,7 @@ function loadMemberIntoEditor(memberId,{station=null}={}){
     profile:memberSectionSpec(member,Number(station??$("station").value??.35),baseline),
     dirty:false
   };
-  memberDrafts[member]=draft;
+  memberDrafts=updateMemberDraft(memberDrafts,member,draft);
   $("station").value=Number(station??draft.station);
   const p=draft.profile||memberSectionSpec(member,+$("station").value,baseline);
   $("profileFamily").value=p.family;
@@ -161,12 +161,12 @@ function loadMemberIntoEditor(memberId,{station=null}={}){
 function captureActiveMemberDraft({dirty=true}={}){
   const member=canonicalMemberId(activeFrameMember);
   const existing=memberDrafts[member]||{};
-  memberDrafts[member]={
+  memberDrafts=updateMemberDraft(memberDrafts,member,{
     ...existing,
     station:+$("station").value,
     profile:editorProfileConfig(),
     dirty:dirty||Boolean(existing.dirty)
-  };
+  });
   return memberDrafts[member];
 }
 
@@ -219,7 +219,9 @@ function hasMemberShapeOverrides(){
 function currentMemberOverrides(){
   if(!loftInputs().useCurrent)return {};
   const overrides={};
-  for(const [member,draft] of Object.entries(memberDrafts)){
+  for(const [draftKey,draft] of Object.entries(memberDrafts)){
+    const member=canonicalMemberId(draftKey);
+    if(!FRAME_MEMBER_LIBRARY[member]||draft?.member&&canonicalMemberId(draft.member)!==member)continue;
     if(!draft?.dirty)continue;
     const profile=buildTubeProfile({...draft.profile,samples:180});
     overrides[member]={
@@ -392,11 +394,11 @@ function seedKammFromStation({resetLambda=false,markClean=true}={}){
   if(resetLambda||p.family==="KAMM_NACA")$("kammLambda").value=Number(p.lambda??.75).toFixed(3);
   $("superExp").value=Number(p.exponent??2.5).toFixed(2);
   $("profileRotation").value=Number(p.rotationDeg??0).toFixed(2);
-  memberDrafts[activeFrameMember]={
+  memberDrafts=updateMemberDraft(memberDrafts,activeFrameMember,{
     station,
     profile:editorProfileConfig(),
     dirty:!markClean
-  };
+  });
 }
 
 function currentTubeProfile(){
@@ -483,6 +485,11 @@ function renderTubeDesigner(){
 
   const member=canonicalMemberId(activeFrameMember);
   const label=memberLabel(member);
+  $("tubeDesigner").dataset.activeMember=member;
+  const editScope=$("memberEditScope");
+  if(editScope)editScope.textContent=member==="DOWN_TUBE"
+    ?"EDIT TARGET · DOWN TUBE ONLY — all other member drafts are locked"
+    :"EDIT TARGET · "+label.toUpperCase()+" ONLY — DOWN TUBE IS LOCKED TO ITS OWN K75 DRAFT";
   const reference=memberSectionSpec(member,station,baseline);
   const note=$("memberAuthorityNote");
   if(note)note.textContent=member==="DOWN_TUBE"
@@ -723,11 +730,11 @@ $("size").addEventListener("change",e=>loadSize(e.target.value));
 $("station").addEventListener("input",()=>{
   const station=+$("station").value;
   const wasDirty=Boolean(memberDrafts[activeFrameMember]?.dirty);
-  memberDrafts[activeFrameMember]={
+  memberDrafts=updateMemberDraft(memberDrafts,activeFrameMember,{
     station,
     profile:memberSectionSpec(activeFrameMember,station,baseline),
     dirty:false
-  };
+  });
   loadMemberIntoEditor(activeFrameMember,{station});
   geometryChanged(memberLabel(activeFrameMember)+" station changed",{captureMember:false});
   if(wasDirty)$("resultStatus").textContent="Selected-member station changed; the prior local section override was cleared.";
@@ -770,11 +777,11 @@ $("kammFromStation").addEventListener("click",()=>{
 });
 $("kammReset").addEventListener("click",()=>{
   const station=+$("station").value;
-  memberDrafts[activeFrameMember]={
+  memberDrafts=updateMemberDraft(memberDrafts,activeFrameMember,{
     station,
     profile:memberSectionSpec(activeFrameMember,station,baseline),
     dirty:false
-  };
+  });
   loadMemberIntoEditor(activeFrameMember);
   geometryChanged(memberLabel(activeFrameMember)+" reset to member reference");
 });
