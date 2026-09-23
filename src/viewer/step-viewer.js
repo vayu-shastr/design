@@ -194,7 +194,7 @@ export class StepViewer{
       const isBearing=surface.role==="HEADSET_BEARING";
       const baseColor=isBearing?0xd6a84a:(isControlled?0x24bce8:(isBlend?0x245870:0x2c7698));
       const engineering=isBearing?{
-        standard:"IS42/28.6 | IS52/40",
+        standard:"IS42/28.6 | IS42/30",
         position:surface.position,
         bearing_od_mm:surface.outerDiameterMm,
         bearing_id_mm:surface.innerDiameterMm,
