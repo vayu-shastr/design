@@ -96,6 +96,29 @@ test("development frame includes seatpost and monocoque junction envelopes",()=>
   assert.match(model.exactCadSource,/STEP_REQUIRED/);
 });
 
+test("T47i bottom bracket uses the controlled 85.5 mm shell and truncates member paths at its housing",()=>{
+  const size=baseline.sizes.M;
+  const preview=computePreviewGeometry({size,inputs:sizeInputs(size)});
+  const model=buildVaeaFrameSurfaces({baseline,preview});
+  const bb=model.surfaces.find(s=>s.id==="BB_SHELL");
+  assert.ok(bb,"BB component missing");
+  assert.equal(bb.role,"BB_COMPONENT");
+  assert.equal(bb.standard,"T47_INTERNAL");
+  assert.equal(bb.shellWidthMm,85.5);
+  assert.equal(bb.threadNominalDiameterMm,47);
+  assert.equal(bb.threadPitchMm,1);
+  assert.equal(bb.path[1].y-bb.path[0].y,85.5);
+  assert.ok(bb.housingOuterDiameterMm>bb.threadNominalDiameterMm);
+  const dt=model.surfaces.find(s=>s.id==="DOWN_TUBE");
+  const st=model.surfaces.find(s=>s.id==="SEAT_TUBE");
+  const csL=model.surfaces.find(s=>s.id==="CHAINSTAY_L");
+  const radial=p=>Math.hypot(p.x-preview.nodes.bb.x,p.z-preview.nodes.bb.z);
+  assert.ok(Math.abs(radial(dt.path[0])-bb.housingOuterDiameterMm/2)<1e-8);
+  assert.ok(Math.abs(radial(st.path[0])-bb.housingOuterDiameterMm/2)<1e-8);
+  assert.equal(csL.path.at(-1).y,-42.75);
+  assert.equal(model.architecture.bottomBracket.exactClosure,"CAD_BOOLEAN_AND_G2_BLEND_REQUIRED");
+});
+
 test("frame sizes regenerate true node geometry instead of reusing one frame",()=>{
   const xs=baseline.sizes.XS,xl=baseline.sizes.XL;
   const a=computePreviewGeometry({size:xs,inputs:sizeInputs(xs)});
