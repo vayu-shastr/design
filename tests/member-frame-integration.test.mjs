@@ -119,6 +119,36 @@ test("T47i bottom bracket uses the controlled 85.5 mm shell and truncates member
   assert.equal(model.architecture.bottomBracket.exactClosure,"CAD_BOOLEAN_AND_G2_BLEND_REQUIRED");
 });
 
+test("integrated tapered headset includes both bearing cartridges and a matching fork steerer",()=>{
+  const size=baseline.sizes.M;
+  const preview=computePreviewGeometry({size,inputs:sizeInputs(size)});
+  const model=buildVaeaFrameSurfaces({baseline,preview});
+  const upper=model.surfaces.find(s=>s.id==="HEADSET_UPPER_BEARING");
+  const lower=model.surfaces.find(s=>s.id==="HEADSET_LOWER_BEARING");
+  const steerer=model.surfaces.find(s=>s.id==="FORK_STEERER");
+  const headTube=model.surfaces.find(s=>s.id==="HEAD_TUBE");
+  assert.ok(upper&&lower&&steerer,"headset component set is incomplete");
+  assert.equal(model.architecture.headset.standard,"IS42/28.6 | IS52/40");
+  assert.equal(upper.position,"UPPER");
+  assert.equal(upper.outerDiameterMm,41.8);
+  assert.equal(upper.innerDiameterMm,30.15);
+  assert.equal(upper.axialWidthMm,8);
+  assert.equal(upper.interfaceDiameterMm,28.6);
+  assert.equal(lower.position,"LOWER");
+  assert.equal(lower.outerDiameterMm,52);
+  assert.equal(lower.innerDiameterMm,40);
+  assert.equal(lower.axialWidthMm,7);
+  assert.equal(lower.interfaceDiameterMm,40);
+  assert.equal(upper.supplierStatus,"UNFROZEN");
+  assert.equal(lower.supplierStatus,"UNFROZEN");
+  assert.deepEqual(headTube.path,[preview.nodes.headBottom,preview.nodes.headTop]);
+  assert.equal(steerer.controls[0].chordMm,40);
+  assert.equal(steerer.controls.at(-1).chordMm,28.6);
+  assert.ok(FRAME_MEMBER_LIBRARY.HEAD_TUBE.sections[0].thickness>lower.outerDiameterMm);
+  assert.ok(FRAME_MEMBER_LIBRARY.HEAD_TUBE.sections.at(-1).thickness>upper.outerDiameterMm);
+  assert.equal(model.architecture.headset.exactClosure,"SUPPLIER_DRAWING_AND_NATIVE_CAD_SEAT_VALIDATION_REQUIRED");
+});
+
 test("frame sizes regenerate true node geometry instead of reusing one frame",()=>{
   const xs=baseline.sizes.XS,xl=baseline.sizes.XL;
   const a=computePreviewGeometry({size:xs,inputs:sizeInputs(xs)});
