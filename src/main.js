@@ -37,7 +37,10 @@ const DEFAULT_STEP_ASSET=(import.meta.env.BASE_URL||"/")+"cad/VELOXIS_R539_EK75_
 
 const viewer=new StepViewer($("viewport"),{
   onSelect:sel=>{
-    $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\n\nClick another component to change selection.`;
+    const engineering=sel.engineering
+      ?"\n"+Object.entries(sel.engineering).filter(([,value])=>value!=null).map(([key,value])=>`${key.replaceAll("_"," ").toUpperCase()}: ${value}`).join("\n")+"\n"
+      :"";
+    $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\n${engineering}\nClick another component to change selection.`;
     if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.memberGroup||sel.name);
     if(sel.kind==="DATUM_POINT"&&sel.datumKey){
       selectedDatum=sel.datumKey;
@@ -84,6 +87,10 @@ function loadSize(s){
   $("crank").value=g.crank;
   $("offset").value=g.fork_offset;
   $("headAngle").value=g.ha;
+  $("headsetStandard").value=baseline.headset.standard;
+  $("headsetUpper").value=`${baseline.headset.upper_bearing_outer_diameter_mm} × ${baseline.headset.upper_bearing_inner_diameter_mm} × ${baseline.headset.upper_bearing_depth_mm} mm`;
+  $("headsetLower").value=`${baseline.headset.lower_bearing_outer_diameter_mm} × ${baseline.headset.lower_bearing_inner_diameter_mm} × ${baseline.headset.lower_bearing_depth_mm} mm`;
+  $("headsetSteerer").value=`${baseline.headset.upper_steerer_diameter_mm} → ${baseline.headset.crown_race_seat_diameter_mm} mm tapered`;
   $("junctionX").value=0;
   $("junctionY").value=0;
   $("junctionZ").value=0;
@@ -113,6 +120,21 @@ function inputs(){
       threadNominalDiameterMm:+$("bbThreadNominal").value,
       threadPitchMm:Number(baseline.bottom_bracket.thread_pitch_mm),
       housingOuterDiameterMm:+$("bbHousingOd").value
+    },
+    headset:{
+      standard:baseline.headset.standard,
+      upperBearingOuterDiameterMm:Number(baseline.headset.upper_bearing_outer_diameter_mm),
+      upperBearingInnerDiameterMm:Number(baseline.headset.upper_bearing_inner_diameter_mm),
+      upperBearingDepthMm:Number(baseline.headset.upper_bearing_depth_mm),
+      upperSteererDiameterMm:Number(baseline.headset.upper_steerer_diameter_mm),
+      upperInnerChamferDeg:Number(baseline.headset.upper_inner_chamfer_deg),
+      upperOuterChamferDeg:Number(baseline.headset.upper_outer_chamfer_deg),
+      lowerBearingOuterDiameterMm:Number(baseline.headset.lower_bearing_outer_diameter_mm),
+      lowerBearingInnerDiameterMm:Number(baseline.headset.lower_bearing_inner_diameter_mm),
+      lowerBearingDepthMm:Number(baseline.headset.lower_bearing_depth_mm),
+      crownRaceSeatDiameterMm:Number(baseline.headset.crown_race_seat_diameter_mm),
+      lowerInnerChamferDeg:Number(baseline.headset.lower_inner_chamfer_deg),
+      lowerOuterChamferDeg:Number(baseline.headset.lower_outer_chamfer_deg)
     },
     crankLength:+$("crank").value,
     pedalThickness:0,
@@ -320,6 +342,7 @@ function updateVisualPreview(){
       downTubeOverride:memberOverrides.DOWN_TUBE||null,
       memberOverrides,
       bottomBracket:i.bottomBracket,
+      headset:i.headset,
       continuity:li.continuity,
       downTubeRingCount:li.ringCount,
       downTubePoints:li.pointsPerRing,
@@ -405,6 +428,13 @@ function renderBottomBracket(){
   $("bbStatus").textContent=
     "T47i · M"+bb.threadNominalDiameterMm.toFixed(1)+" × "+bb.threadPitchMm.toFixed(1)+" internal · "+
     bb.shellWidthMm.toFixed(1)+" mm shell · "+bb.housingOuterDiameterMm.toFixed(1)+" mm housing OD (development)";
+}
+
+function renderHeadset(){
+  const hs=inputs().headset;
+  $("headsetStatus").textContent=
+    `${hs.standard} · upper ${hs.upperBearingOuterDiameterMm.toFixed(1)} × ${hs.upperBearingInnerDiameterMm.toFixed(2)} × ${hs.upperBearingDepthMm.toFixed(1)} mm · `+
+    `lower ${hs.lowerBearingOuterDiameterMm.toFixed(1)} × ${hs.lowerBearingInnerDiameterMm.toFixed(1)} × ${hs.lowerBearingDepthMm.toFixed(1)} mm · SUPPLIER UNFROZEN`;
 }
 
 function seedKammFromStation({resetLambda=false,markClean=true}={}){
@@ -645,6 +675,7 @@ function renderTrace(){
     `SECTION: ${memberIsAtReference(activeFrameMember)?"MEMBER REFERENCE MATCH":"DEVELOPMENT OVERRIDE"}\n`+
     `LOFT: ${latestLoft?latestLoft.continuity+" · "+(latestLoft.authorityMatch?"CONTROLLED DT":"DEVELOPMENT DT"):"INVALID/UNAVAILABLE"}\n`+
     `DSS+: ${i.seatstayDropMm>0?i.seatstayDropMm.toFixed(1)+" mm DROP · DEVELOPMENT":"0 mm · UNFROZEN"}\n`+
+    `HEADSET: ${i.headset.standard} · BEARING SUPPLIER UNFROZEN\n`+
     `DATUM OVERRIDES: ${hasDatumOverrides()?"ACTIVE":"NONE"}\n`+
     `VISUAL: ${stepLoaded?"STEP = primary monocoque; cyan = selected development member":"development envelope only; load STEP for exact monocoque"}\n`+
     `RESULT FIELD: ${resultPayload?.field||"UNSOLVED"}`;
@@ -720,6 +751,7 @@ function render(){
   renderState();
   renderMetrics();
   renderBottomBracket();
+  renderHeadset();
   renderDatumStudio();
   renderTubeDesigner();
   renderLoftStats();
