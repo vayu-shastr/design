@@ -36,8 +36,8 @@ export const FRAME_MEMBER_LIBRARY=Object.freeze({
     surfaceIds:["HEAD_TUBE"],
     authority:"DEVELOPMENT_SURFACE",
     sections:[
-      {station:0,family:"ELLIPSE",chord:50,thickness:46,lambda:1,exponent:2,rotationDeg:0},
-      {station:1,family:"ELLIPSE",chord:48,thickness:44,lambda:1,exponent:2,rotationDeg:0}
+      {station:0,family:"ELLIPSE",chord:64,thickness:60,lambda:1,exponent:2,rotationDeg:0},
+      {station:1,family:"ELLIPSE",chord:54,thickness:50,lambda:1,exponent:2,rotationDeg:0}
     ]
   }),
   CHAINSTAY:Object.freeze({
