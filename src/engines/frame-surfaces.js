@@ -449,10 +449,11 @@ export function buildVaeaFrameSurfaces({
   const upperBearingId=Number(headsetSpec.upperBearingInnerDiameterMm??headsetSpec.upper_bearing_inner_diameter_mm??30.15);
   const upperBearingDepth=Number(headsetSpec.upperBearingDepthMm??headsetSpec.upper_bearing_depth_mm??8);
   const upperSteerer=Number(headsetSpec.upperSteererDiameterMm??headsetSpec.upper_steerer_diameter_mm??28.6);
-  const lowerBearingOd=Number(headsetSpec.lowerBearingOuterDiameterMm??headsetSpec.lower_bearing_outer_diameter_mm??52);
-  const lowerBearingId=Number(headsetSpec.lowerBearingInnerDiameterMm??headsetSpec.lower_bearing_inner_diameter_mm??40);
-  const lowerBearingDepth=Number(headsetSpec.lowerBearingDepthMm??headsetSpec.lower_bearing_depth_mm??7);
-  const crownRaceSeat=Number(headsetSpec.crownRaceSeatDiameterMm??headsetSpec.crown_race_seat_diameter_mm??40);
+  const lowerBearingOd=Number(headsetSpec.lowerBearingOuterDiameterMm??headsetSpec.lower_bearing_outer_diameter_mm??41.8);
+  const lowerBearingId=Number(headsetSpec.lowerBearingInnerDiameterMm??headsetSpec.lower_bearing_inner_diameter_mm??30.15);
+  const lowerBearingDepth=Number(headsetSpec.lowerBearingDepthMm??headsetSpec.lower_bearing_depth_mm??8);
+  const crownRaceSeat=Number(headsetSpec.crownRaceSeatDiameterMm??headsetSpec.crown_race_seat_diameter_mm??30);
+  const forkSteerer=Number(headsetSpec.forkSteererOuterDiameterMm??headsetSpec.fork_steerer_outer_diameter_mm??28.6);
   const dtBbJoin=radialHousingJoin(n.bb,n.junction,bbRadius);
   const stBbJoin=radialHousingJoin(n.bb,n.seatTop,bbRadius);
 
@@ -512,7 +513,7 @@ export function buildVaeaFrameSurfaces({
     innerDiameterMm:lowerBearingId,
     axialWidthMm:lowerBearingDepth,
     interfaceDiameterMm:crownRaceSeat,
-    innerChamferDeg:Number(headsetSpec.lowerInnerChamferDeg??headsetSpec.lower_inner_chamfer_deg??45),
+    innerChamferDeg:Number(headsetSpec.lowerInnerChamferDeg??headsetSpec.lower_inner_chamfer_deg??36),
     outerChamferDeg:Number(headsetSpec.lowerOuterChamferDeg??headsetSpec.lower_outer_chamfer_deg??45),
     position:"LOWER"
   }));
@@ -526,9 +527,9 @@ export function buildVaeaFrameSurfaces({
     relatedMembers:["HEAD_TUBE","HEADSET"],
     sections:[
       {station:0,family:"ELLIPSE",chord:crownRaceSeat,thickness:crownRaceSeat,lambda:1,exponent:2},
-      {station:.18,family:"ELLIPSE",chord:crownRaceSeat,thickness:crownRaceSeat,lambda:1,exponent:2},
-      {station:.62,family:"ELLIPSE",chord:upperSteerer,thickness:upperSteerer,lambda:1,exponent:2},
-      {station:1,family:"ELLIPSE",chord:upperSteerer,thickness:upperSteerer,lambda:1,exponent:2}
+      {station:.06,family:"ELLIPSE",chord:crownRaceSeat,thickness:crownRaceSeat,lambda:1,exponent:2},
+      {station:.11,family:"ELLIPSE",chord:forkSteerer,thickness:forkSteerer,lambda:1,exponent:2},
+      {station:1,family:"ELLIPSE",chord:forkSteerer,thickness:forkSteerer,lambda:1,exponent:2}
     ]
   }));
 
@@ -644,10 +645,11 @@ export function buildVaeaFrameSurfaces({
         exactClosure:"CAD_BOOLEAN_AND_G2_BLEND_REQUIRED"
       },
       headset:{
-        standard:"IS42/28.6 | IS52/40",
-        type:"INTEGRATED_TAPERED",
+        standard:"IS42/28.6 | IS42/30",
+        type:"INTEGRATED_STRAIGHT_1_1_8",
         upperBearing:{outerDiameterMm:upperBearingOd,innerDiameterMm:upperBearingId,depthMm:upperBearingDepth,steererInterfaceMm:upperSteerer},
         lowerBearing:{outerDiameterMm:lowerBearingOd,innerDiameterMm:lowerBearingId,depthMm:lowerBearingDepth,crownRaceSeatMm:crownRaceSeat},
+        forkSteerer:{outerDiameterMm:forkSteerer,form:"STRAIGHT",source:"SUPPLIED_STEP_RADIUS_14.3_MM"},
         supplierStatus:"UNFROZEN",
         frameSeats:"VISIBLE_DEVELOPMENT_REFERENCE",
         exactClosure:"SUPPLIER_DRAWING_AND_NATIVE_CAD_SEAT_VALIDATION_REQUIRED"
