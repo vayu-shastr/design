@@ -9,6 +9,10 @@ import {
 } from "./engines/tube-profile.js";
 import {buildK75Loft,loftToObj,loftToStl,loftToJson} from "./engines/tube-loft.js";
 import {buildVaeaFrameSurfaces} from "./engines/frame-surfaces.js";
+import {
+  FRAME_MEMBER_LIBRARY,canonicalMemberId,memberLabel,
+  memberSectionSpec,createMemberDrafts,profileMatchesSpec,updateMemberDraft
+} from "./engines/member-profiles.js";
 import {computePreviewGeometry,EDITABLE_DATUMS} from "./engines/preview-geometry.js";
 import {StepViewer} from "./viewer/step-viewer.js";
 import {VayuBridge} from "./integrations/bridge-client.js";
@@ -24,14 +28,17 @@ let latestLoft=null;
 let latestFrameSurfaceModel=null;
 let latestPreview=null;
 let activeFrameMember="DOWN_TUBE";
+let memberDrafts=createMemberDrafts(baseline);
 let selectedDatum="bb";
 let datumOverrides={};
 let loftError=null;
+let stepReferenceMeta=null;
+const DEFAULT_STEP_ASSET=(import.meta.env.BASE_URL||"/")+"cad/VELOXIS_R539_EK75_M_R4_POLISHED_VISUAL_FRAMESET.step";
 
 const viewer=new StepViewer($("viewport"),{
   onSelect:sel=>{
     $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\n\nClick another component to change selection.`;
-    if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.name);
+    if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.memberGroup||sel.name);
     if(sel.kind==="DATUM_POINT"&&sel.datumKey){
       selectedDatum=sel.datumKey;
       $("datumSelect").value=selectedDatum;
@@ -68,6 +75,7 @@ function loadSize(s){
   $("wheelbase").value=g.wheelbase_reference;
   $("chainstay").value=g.cs;
   $("seatstay").value=500;
+  $("seatTubeLength").value=g.seat_tube;
   $("bbDrop").value=g.bb_drop;
   $("crank").value=g.crank;
   $("offset").value=g.fork_offset;
@@ -80,13 +88,11 @@ function loadSize(s){
   selectedDatum="bb";
   $("datumSelect").value=selectedDatum;
   syncDatumInputs();
-  $("profileFamily").value="KAMM_NACA";
-  $("superExp").value=2.5;
-  $("profileRotation").value=0;
+  memberDrafts=createMemberDrafts(baseline,+$("station").value||.35);
   $("profilePreset").value="";
-  seedKammFromStation({resetLambda:true});
+  loadMemberIntoEditor(activeFrameMember);
   updateFamilyVisibility();
-  geometryChanged("size/baseline reset");
+  geometryChanged("size/baseline reset",{captureMember:false});
 }
 
 function inputs(){
@@ -95,6 +101,7 @@ function inputs(){
     wheelbase:+$("wheelbase").value,
     chainstay:+$("chainstay").value,
     seatstay:+$("seatstay").value,
+    seatTubeLength:+$("seatTubeLength").value,
     bbDrop:+$("bbDrop").value,
     crankLength:+$("crank").value,
     pedalThickness:0,
@@ -119,13 +126,66 @@ function inputs(){
   };
 }
 
-function isKammBaselineForStation(i=inputs()){
-  const k=k75SectionAt(baseline,i.station);
-  return i.profile.family==="KAMM_NACA"
-    && approx(i.profile.chord,k.length,.05)
-    && approx(i.profile.thickness,k.thickness,.05)
-    && approx(i.profile.lambda,baseline.k75.lambda,.0005)
-    && approx(i.profile.rotationDeg,0,.0005);
+function editorProfileConfig(){
+  const i=inputs();
+  return {
+    family:i.profile.family,
+    chord:i.profile.chord,
+    thickness:i.profile.thickness,
+    lambda:i.profile.lambda,
+    exponent:i.profile.exponent,
+    rotationDeg:i.profile.rotationDeg
+  };
+}
+
+function loadMemberIntoEditor(memberId,{station=null}={}){
+  const member=canonicalMemberId(memberId);
+  const draft=memberDrafts[member]||{
+    station:Number(station??$("station").value??.35),
+    profile:memberSectionSpec(member,Number(station??$("station").value??.35),baseline),
+    dirty:false
+  };
+  memberDrafts=updateMemberDraft(memberDrafts,member,draft);
+  $("station").value=Number(station??draft.station);
+  const p=draft.profile||memberSectionSpec(member,+$("station").value,baseline);
+  $("profileFamily").value=p.family;
+  $("kammChord").value=Number(p.chord).toFixed(2);
+  $("kammThickness").value=Number(p.thickness).toFixed(2);
+  $("kammLambda").value=Number(p.lambda??.75).toFixed(3);
+  $("superExp").value=Number(p.exponent??2.5).toFixed(2);
+  $("profileRotation").value=Number(p.rotationDeg??0).toFixed(2);
+  $("profilePreset").value="";
+  updateFamilyVisibility();
+}
+
+function captureActiveMemberDraft({dirty=true}={}){
+  const member=canonicalMemberId(activeFrameMember);
+  const existing=memberDrafts[member]||{};
+  memberDrafts=updateMemberDraft(memberDrafts,member,{
+    ...existing,
+    station:+$("station").value,
+    profile:editorProfileConfig(),
+    dirty:dirty||Boolean(existing.dirty)
+  });
+  return memberDrafts[member];
+}
+
+function memberDraft(memberId){
+  const member=canonicalMemberId(memberId);
+  if(member===activeFrameMember){
+    return {station:+$("station").value,profile:editorProfileConfig(),dirty:Boolean(memberDrafts[member]?.dirty)};
+  }
+  return memberDrafts[member];
+}
+
+function memberIsAtReference(memberId,draft=memberDraft(memberId)){
+  if(!draft)return true;
+  const spec=memberSectionSpec(memberId,draft.station,baseline);
+  return profileMatchesSpec(draft.profile,spec);
+}
+
+function isKammBaselineForStation(){
+  return memberIsAtReference("DOWN_TUBE");
 }
 
 function loftInputs(){
@@ -140,14 +200,37 @@ function loftInputs(){
   };
 }
 
-function isExactControlledLoftOverride(i=inputs()){
-  const row=baseline.k75.section_morph.find(r=>Math.abs(Number(r[0])-i.station)<1e-8);
+function isExactControlledLoftOverride(draft=memberDraft("DOWN_TUBE")){
+  if(!draft)return false;
+  const row=baseline.k75.section_morph.find(r=>Math.abs(Number(r[0])-draft.station)<1e-8);
+  const p=draft.profile;
   return !!row
-    && i.profile.family==="KAMM_NACA"
-    && approx(i.profile.chord,Number(row[1]),.05)
-    && approx(i.profile.thickness,Number(row[2]),.05)
-    && approx(i.profile.lambda,baseline.k75.lambda,.0005)
-    && approx(i.profile.rotationDeg,0,.0005);
+    && p.family==="KAMM_NACA"
+    && approx(p.chord,Number(row[1]),.05)
+    && approx(p.thickness,Number(row[2]),.05)
+    && approx(p.lambda,baseline.k75.lambda,.0005)
+    && approx(p.rotationDeg,0,.0005);
+}
+
+function hasMemberShapeOverrides(){
+  return Object.entries(memberDrafts).some(([member,draft])=>draft?.dirty&&!memberIsAtReference(member,draft));
+}
+
+function currentMemberOverrides(){
+  if(!loftInputs().useCurrent)return {};
+  const overrides={};
+  for(const [draftKey,draft] of Object.entries(memberDrafts)){
+    const member=canonicalMemberId(draftKey);
+    if(!FRAME_MEMBER_LIBRARY[member]||draft?.member&&canonicalMemberId(draft.member)!==member)continue;
+    if(!draft?.dirty)continue;
+    const profile=buildTubeProfile({...draft.profile,samples:180});
+    overrides[member]={
+      station:draft.station,
+      profile,
+      authorityMatch:member==="DOWN_TUBE"&&isExactControlledLoftOverride(draft)
+    };
+  }
+  return overrides;
 }
 
 function hasDatumOverrides(){
@@ -158,7 +241,7 @@ function loftGeometryIsBridgeSafe(){
   const li=loftInputs();
   return li.continuity==="C2"
     && approx(li.twistDeg,0,.0005)
-    && !li.useCurrent
+    && !hasMemberShapeOverrides()
     && !hasDatumOverrides()
     && approx(+$("seatstayDrop").value,0,.0005)
     && approx(+$("headAngle").value,currentSize().ha,.05);
@@ -168,6 +251,7 @@ function isBaselineVariant(){
   const i=inputs(),g=currentSize();
   return approx(i.wheelbase,g.wheelbase_reference,.05)
     && approx(i.chainstay,g.cs,.05)
+    && approx(i.seatTubeLength,g.seat_tube,.05)
     && approx(i.bbDrop,g.bb_drop,.05)
     && approx(i.crankLength,g.crank,.05)
     && approx(i.forkOffset,g.fork_offset,.05)
@@ -177,22 +261,18 @@ function isBaselineVariant(){
     && approx(i.junctionDeltaZ,0)
     && approx(i.seatstayDropMm,0,.05)
     && !hasDatumOverrides()
-    && isKammBaselineForStation(i)
+    && !hasMemberShapeOverrides()
+    && isKammBaselineForStation()
     && loftGeometryIsBridgeSafe();
 }
 
-function currentDownTubeOverride(i=inputs(),li=loftInputs()){
-  return li.useCurrent?{
-    station:i.station,
-    profile:currentTubeProfile(),
-    authorityMatch:isExactControlledLoftOverride(i)
-  }:null;
+function currentDownTubeOverride(){
+  return currentMemberOverrides().DOWN_TUBE||null;
 }
 
 function currentLoft(preview){
-  const i=inputs();
   const li=loftInputs();
-  const override=currentDownTubeOverride(i,li);
+  const override=currentDownTubeOverride();
   return buildK75Loft({
     baseline,
     start:preview.nodes.bb,
@@ -209,6 +289,7 @@ function updateVisualPreview(){
   const i=inputs();
   const preview=computePreviewGeometry({size:currentSize(),inputs:i});
   latestPreview=preview;
+  $("seatstay").value=preview.dimensions.seatstay.toFixed(1);
   viewer.updatePreview(preview,{
     dirty:state.cad.status!=="SOLVED",
     tyreHeight:i.tyre.inflatedHeight,
@@ -217,12 +298,13 @@ function updateVisualPreview(){
   });
   const li=loftInputs();
   try{
-    const override=currentDownTubeOverride(i,li);
+    const memberOverrides=currentMemberOverrides();
     latestLoft=currentLoft(preview);
     latestFrameSurfaceModel=buildVaeaFrameSurfaces({
       baseline,
       preview,
-      downTubeOverride:override,
+      downTubeOverride:memberOverrides.DOWN_TUBE||null,
+      memberOverrides,
       continuity:li.continuity,
       downTubeRingCount:li.ringCount,
       downTubePoints:li.pointsPerRing,
@@ -235,7 +317,7 @@ function updateVisualPreview(){
       wireframe:li.wireframe,
       opacity:.91
     });
-    viewer.highlightFrameMember(activeFrameMember);
+    viewer.highlightFrameMember(activeFrameMember,{notify:false});
   }catch(err){
     latestLoft=null;
     latestFrameSurfaceModel=null;
@@ -245,7 +327,8 @@ function updateVisualPreview(){
   }
 }
 
-function geometryChanged(reason="geometry edited"){
+function geometryChanged(reason="geometry edited",{captureMember=false}={}){
+  if(captureMember)captureActiveMemberDraft({dirty:true});
   invalidateFrom(state,"geometry",reason);
   resultPayload=null;
   $("profilePreset").value="";
@@ -299,14 +382,23 @@ function renderMetrics(){
     <article><b>Wheelbase</b><strong>${i.wheelbase.toFixed(1)} mm</strong><small>Front centre ${d.frontCentre.toFixed(1)} mm</small></article>
     <article><b>BB height</b><strong>${d.bbHeight.toFixed(1)} mm</strong><small>BB drop ${i.bbDrop} mm</small></article>
     <article><b>Crank ground clr.</b><strong>${d.crankGroundClearance.toFixed(1)} mm</strong><small>Crank ${i.crankLength} mm</small></article>
-    <article><b>Tube profile</b><strong>${familyLabel(i.profile.family)}</strong><small>${i.profile.chord.toFixed(1)} × ${i.profile.thickness.toFixed(1)} mm · rot ${i.profile.rotationDeg.toFixed(1)}°</small></article>`;
+    <article><b>${memberLabel(activeFrameMember)}</b><strong>${familyLabel(i.profile.family)}</strong><small>${i.profile.chord.toFixed(1)} × ${i.profile.thickness.toFixed(1)} mm · rot ${i.profile.rotationDeg.toFixed(1)}°</small></article>`;
 }
 
-function seedKammFromStation({resetLambda=false}={}){
-  const k=k75SectionAt(baseline,+$("station").value);
-  $("kammChord").value=k.length.toFixed(2);
-  $("kammThickness").value=k.thickness.toFixed(2);
-  if(resetLambda)$("kammLambda").value=baseline.k75.lambda.toFixed(2);
+function seedKammFromStation({resetLambda=false,markClean=true}={}){
+  const station=+$("station").value;
+  const p=memberSectionSpec(activeFrameMember,station,baseline);
+  $("profileFamily").value=p.family;
+  $("kammChord").value=p.chord.toFixed(2);
+  $("kammThickness").value=p.thickness.toFixed(2);
+  if(resetLambda||p.family==="KAMM_NACA")$("kammLambda").value=Number(p.lambda??.75).toFixed(3);
+  $("superExp").value=Number(p.exponent??2.5).toFixed(2);
+  $("profileRotation").value=Number(p.rotationDeg??0).toFixed(2);
+  memberDrafts=updateMemberDraft(memberDrafts,activeFrameMember,{
+    station,
+    profile:editorProfileConfig(),
+    dirty:!markClean
+  });
 }
 
 function currentTubeProfile(){
@@ -391,6 +483,23 @@ function renderTubeDesigner(){
   $("stationO").value=Math.round(station*100)+"%";
   updateFamilyVisibility();
 
+  const member=canonicalMemberId(activeFrameMember);
+  const label=memberLabel(member);
+  $("tubeDesigner").dataset.activeMember=member;
+  const editScope=$("memberEditScope");
+  if(editScope)editScope.textContent=member==="DOWN_TUBE"
+    ?"EDIT TARGET · DOWN TUBE ONLY — all other member drafts are locked"
+    :"EDIT TARGET · "+label.toUpperCase()+" ONLY — DOWN TUBE IS LOCKED TO ITS OWN K75 DRAFT";
+  const reference=memberSectionSpec(member,station,baseline);
+  const note=$("memberAuthorityNote");
+  if(note)note.textContent=member==="DOWN_TUBE"
+    ?"Down tube uses the controlled K75 station family. Edited values remain a development override until CAD is regenerated."
+    :member==="SEATPOST"
+      ?"Seatpost is a separate 27.2 mm component envelope; it is not fused into the monocoque frame."
+      :label+" uses a member-specific development section. Exact joint closure remains the loaded STEP authority.";
+  const sweep=$("exportStationSweep");
+  if(sweep)sweep.disabled=member!=="DOWN_TUBE";
+
   const ctx=$("kammCanvas").getContext("2d");
   ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
   try{
@@ -421,29 +530,31 @@ function renderTubeDesigner(){
 
     const i=inputs();
     const wall=uniformWallEstimate(p,{wallThicknessMm:i.profile.wallThicknessMm,densityGcm3:i.profile.densityGcm3});
-    const k=k75SectionAt(baseline,station);
     const kammLine=p.family==="KAMM_NACA"
       ?`parent chord ${p.parentChord.toFixed(3)} mm · λ ${p.lambda.toFixed(3)} · tail ${p.tailThickness.toFixed(2)} mm · tail/t ${(p.tailThicknessRatio*100).toFixed(1)}%`
       :p.family==="SUPERELLIPSE"
         ?`superellipse n ${p.exponent.toFixed(2)} · rotation ${p.rotationDeg.toFixed(1)}°`
         :`ellipse · rotation ${p.rotationDeg.toFixed(1)}°`;
+    const referenceMatch=profileMatchesSpec(i.profile,reference);
+    const relief=member==="DOWN_TUBE"?k75SectionAt(baseline,station).relief:null;
 
     $("kammStats").textContent=
-      `station ${(station*100).toFixed(0)}% | authority envelope ${k.length.toFixed(1)} × ${k.thickness.toFixed(1)} mm | relief ${k.relief.toFixed(2)} mm\n`+
-      `${familyLabel(p.family)} · design envelope ${p.bounds.width.toFixed(2)} × ${p.bounds.height.toFixed(2)} mm\n`+
+      `${label.toUpperCase()} · station ${(station*100).toFixed(0)}% | reference envelope ${reference.chord.toFixed(1)} × ${reference.thickness.toFixed(1)} mm${relief==null?"":" | relief "+relief.toFixed(2)+" mm"}\n`+
+      `${familyLabel(p.family)} · edited envelope ${p.bounds.width.toFixed(2)} × ${p.bounds.height.toFixed(2)} mm\n`+
       `${kammLine}\n`+
       `area ${p.area.toFixed(1)} mm² · perimeter ${p.perimeter.toFixed(1)} mm · centroid (${p.centroid.x.toFixed(2)}, ${p.centroid.y.toFixed(2)}) mm\n`+
       `Ix ${sci(p.ix)} · Iy ${sci(p.iy)} · Ixy ${sci(p.ixy)} mm⁴ · principal ${p.principalAngleDeg.toFixed(2)}°\n`+
       `uniform-wall estimate: ${wall.massPerMetreG.toFixed(1)} g/m @ ${wall.wallThicknessMm.toFixed(2)} mm, ${wall.densityGcm3.toFixed(2)} g/cm³\n`+
-      `controlled K75 station match: ${isKammBaselineForStation()?"YES":"NO — DEVELOPMENT OVERRIDE"}`;
+      `member reference match: ${referenceMatch?"YES":"NO — DEVELOPMENT OVERRIDE"}`;
 
-    const activeSurface=latestFrameSurfaceModel?.surfaces?.find(s=>s.id===activeFrameMember);
-    const activeBlock=activeSurface
-      ?`ACTIVE MEMBER   ${activeSurface.id}\nSURFACE AUTH.   ${activeSurface.authority}\nSURFACE AREA    ${activeSurface.surfaceAreaMm2.toFixed(0)} mm²\n\n`
+    const activeSurfaces=latestFrameSurfaceModel?.surfaces?.filter(s=>canonicalMemberId(s.memberGroup||s.id)===member)||[];
+    const surfaceArea=activeSurfaces.reduce((sum,s)=>sum+Number(s.surfaceAreaMm2||0),0);
+    const activeBlock=activeSurfaces.length
+      ?`ACTIVE MEMBER   ${label.toUpperCase()}\nSURFACES        ${activeSurfaces.map(s=>s.id).join(" / ")}\nSURFACE AREA    ${surfaceArea.toFixed(0)} mm²\n\n`
       :"";
     $("tubeEngineering").textContent=
       activeBlock+
-      `DT PROFILE EDITOR\n`+
+      `${label.toUpperCase()} PROFILE EDITOR\n`+
       `PROFILE FAMILY  ${familyLabel(p.family)}\n`+
       `ENVELOPE        ${p.bounds.width.toFixed(3)} × ${p.bounds.height.toFixed(3)} mm\n`+
       `AREA            ${p.area.toFixed(3)} mm²\n`+
@@ -453,7 +564,7 @@ function renderTubeDesigner(){
       `Jp (geom.)      ${sci(p.polarCentroid)} mm⁴\n`+
       `PRINCIPAL AXIS  ${p.principalAngleDeg.toFixed(3)}°\n`+
       `MASS EST.       ${wall.massPerMetreG.toFixed(1)} g/m\n`+
-      `CFD Cd / yaw    UNSOLVED\n`+
+      `CAD JOINT       ${stepLoaded?"STEP REFERENCE LOADED":"LOAD FRAMESET STEP"}\n`+
       `LAMINATE ABD    SEPARATE SOLVER GATE`;
   }catch(err){
     $("kammStats").textContent="PROFILE INVALID — "+err.message;
@@ -474,9 +585,10 @@ function profileExportMeta(){
   return {
     configuration:baseline.configuration_id,
     size,
+    member:canonicalMemberId(activeFrameMember),
     station:+$("station").value,
     status:"DEVELOPMENT_NOT_RELEASED",
-    authority_match:isKammBaselineForStation()
+    authority_match:memberIsAtReference(activeFrameMember)
   };
 }
 
@@ -507,20 +619,31 @@ function renderTrace(){
     `AXES: X fore/aft · Y transverse · Z up\n`+
     `DT/HT shifted E-K75 junction = datum zero\n`+
     `CURRENT: HA ${i.headAngleDeg.toFixed(1)}° · ΔX ${i.junctionDeltaX.toFixed(1)} / ΔY ${i.junctionDeltaY.toFixed(1)} / ΔZ ${i.junctionDeltaZ.toFixed(1)} mm\n`+
-    `TUBE: ${familyLabel(i.profile.family)} · ${i.profile.chord.toFixed(2)} × ${i.profile.thickness.toFixed(2)} mm · rot ${i.profile.rotationDeg.toFixed(2)}°\n`+
-    `AUTHORITY: ${isKammBaselineForStation(i)?"CONTROLLED K75 STATION MATCH":"DEVELOPMENT OVERRIDE"}\n`+
-    `LOFT: ${latestLoft?latestLoft.continuity+" · "+(latestLoft.authorityMatch?"CONTROLLED":"DEVELOPMENT"):"INVALID/UNAVAILABLE"}\n`+
+    `MEMBER: ${memberLabel(activeFrameMember).toUpperCase()} · ${familyLabel(i.profile.family)} · ${i.profile.chord.toFixed(2)} × ${i.profile.thickness.toFixed(2)} mm · rot ${i.profile.rotationDeg.toFixed(2)}°\n`+
+    `SECTION: ${memberIsAtReference(activeFrameMember)?"MEMBER REFERENCE MATCH":"DEVELOPMENT OVERRIDE"}\n`+
+    `LOFT: ${latestLoft?latestLoft.continuity+" · "+(latestLoft.authorityMatch?"CONTROLLED DT":"DEVELOPMENT DT"):"INVALID/UNAVAILABLE"}\n`+
     `DSS+: ${i.seatstayDropMm>0?i.seatstayDropMm.toFixed(1)+" mm DROP · DEVELOPMENT":"0 mm · UNFROZEN"}\n`+
     `DATUM OVERRIDES: ${hasDatumOverrides()?"ACTIVE":"NONE"}\n`+
-    `VISUAL: VAEA surfaces = live development geometry; grey = STEP reference\n`+
+    `VISUAL: ${stepLoaded?"STEP = primary monocoque; cyan = selected development member":"development envelope only; load STEP for exact monocoque"}\n`+
     `RESULT FIELD: ${resultPayload?.field||"UNSOLVED"}`;
 }
 
 function renderPreviewBadge(){
   const b=$("previewBadge");
-  if(!stepLoaded){b.textContent="LIVE PREVIEW · NO STEP";b.className="preview-badge";}
-  else if(state.cad.status==="SOLVED"){b.textContent="STEP REFERENCE + LIVE PREVIEW";b.className="preview-badge solved";}
-  else{b.textContent="LIVE PREVIEW · CAD STALE";b.className="preview-badge stale";}
+  const source=$("stepSource");
+  if(!stepLoaded){
+    b.textContent="DEVELOPMENT ENVELOPE · LOAD STEP";
+    b.className="preview-badge";
+    if(source)source.textContent="Exact monocoque source: "+DEFAULT_STEP_ASSET.split("/").at(-1);
+  }else if(state.cad.status==="SOLVED"){
+    b.textContent="STEP PRIMARY · "+(stepReferenceMeta?.size||size);
+    b.className="preview-badge solved";
+    if(source)source.textContent=(stepReferenceMeta?.fileName||"STEP")+" · frame/fork/seatpost B-rep reference";
+  }else{
+    b.textContent="STEP REFERENCE · CAD STALE";
+    b.className="preview-badge stale";
+    if(source)source.textContent=(stepReferenceMeta?.fileName||"STEP")+" · reference only; controls or selected size differ";
+  }
 }
 
 function renderDashboardCompanion(){
@@ -593,15 +716,28 @@ function applyPreset(id){
   $("profileRotation").value=p.rotationDeg;
   $("profilePreset").value=id;
   updateFamilyVisibility();
-  invalidateFrom(state,"geometry",`profile preset ${id}`);
-  resultPayload=null;
-  updateVisualPreview();
-  render();
+  captureActiveMemberDraft({dirty:true});
+  geometryChanged(`${memberLabel(activeFrameMember)} profile preset ${id}`);
 }
 
 $("size").addEventListener("change",e=>loadSize(e.target.value));
-["tyreW","tyreH","wheelbase","chainstay","seatstay","bbDrop","crank","offset","headAngle","junctionX","junctionY","junctionZ","station","seatstayDrop","profileFamily","kammChord","kammThickness","kammLambda","superExp","profileRotation"].forEach(id=>{
+["tyreW","tyreH","wheelbase","chainstay","seatstay","seatTubeLength","bbDrop","crank","offset","headAngle","junctionX","junctionY","junctionZ","seatstayDrop"].forEach(id=>{
   $(id).addEventListener("input",()=>geometryChanged(id+" changed"));
+});
+["profileFamily","kammChord","kammThickness","kammLambda","superExp","profileRotation"].forEach(id=>{
+  $(id).addEventListener("input",()=>geometryChanged(memberLabel(activeFrameMember)+" "+id+" changed",{captureMember:true}));
+});
+$("station").addEventListener("input",()=>{
+  const station=+$("station").value;
+  const wasDirty=Boolean(memberDrafts[activeFrameMember]?.dirty);
+  memberDrafts=updateMemberDraft(memberDrafts,activeFrameMember,{
+    station,
+    profile:memberSectionSpec(activeFrameMember,station,baseline),
+    dirty:false
+  });
+  loadMemberIntoEditor(activeFrameMember,{station});
+  geometryChanged(memberLabel(activeFrameMember)+" station changed",{captureMember:false});
+  if(wasDirty)$("resultStatus").textContent="Selected-member station changed; the prior local section override was cleared.";
 });
 ["wallThickness","profileDensity"].forEach(id=>$(id).addEventListener("input",render));
 ["loftContinuity","loftTwist","loftUseCurrent"].forEach(id=>$(id).addEventListener("input",()=>geometryChanged(id+" changed")));
@@ -635,18 +771,19 @@ $("profilePreset").addEventListener("change",e=>applyPreset(e.target.value));
 
 $("resetEk75").addEventListener("click",()=>loadSize(size));
 $("kammFromStation").addEventListener("click",()=>{
-  $("profileFamily").value="KAMM_NACA";
-  $("profileRotation").value=0;
-  seedKammFromStation({resetLambda:true});
+  seedKammFromStation({resetLambda:true,markClean:true});
   updateFamilyVisibility();
-  geometryChanged("tube designer loaded controlled current station envelope");
+  geometryChanged(memberLabel(activeFrameMember)+" loaded its reference station section");
 });
 $("kammReset").addEventListener("click",()=>{
-  $("profileFamily").value="KAMM_NACA";
-  $("profileRotation").value=0;
-  seedKammFromStation({resetLambda:true});
-  updateFamilyVisibility();
-  geometryChanged("tube designer reset to controlled K75 station");
+  const station=+$("station").value;
+  memberDrafts=updateMemberDraft(memberDrafts,activeFrameMember,{
+    station,
+    profile:memberSectionSpec(activeFrameMember,station,baseline),
+    dirty:false
+  });
+  loadMemberIntoEditor(activeFrameMember);
+  geometryChanged(memberLabel(activeFrameMember)+" reset to member reference");
 });
 
 $("saveProfileA").addEventListener("click",()=>{try{compareA=currentTubeProfile();render();}catch(e){alert(e.message);}});
@@ -654,16 +791,16 @@ $("saveProfileB").addEventListener("click",()=>{try{compareB=currentTubeProfile(
 $("clearCompare").addEventListener("click",()=>{compareA=null;compareB=null;render();});
 
 $("exportKammDxf").addEventListener("click",()=>{try{
-  const p=currentTubeProfile();downloadText(`VELOXIS_TUBE_${size}_S${Math.round(inputs().station*100)}.dxf`,profileToDxf(p),"application/dxf");
+  const p=currentTubeProfile();downloadText(`VELOXIS_${canonicalMemberId(activeFrameMember)}_${size}_S${Math.round(inputs().station*100)}.dxf`,profileToDxf(p),"application/dxf");
 }catch(e){alert("Profile export blocked: "+e.message);}});
 $("exportKammSvg").addEventListener("click",()=>{try{
-  const p=currentTubeProfile();downloadText(`VELOXIS_TUBE_${size}_S${Math.round(inputs().station*100)}.svg`,profileToSvg(p),"image/svg+xml");
+  const p=currentTubeProfile();downloadText(`VELOXIS_${canonicalMemberId(activeFrameMember)}_${size}_S${Math.round(inputs().station*100)}.svg`,profileToSvg(p),"image/svg+xml");
 }catch(e){alert("Profile export blocked: "+e.message);}});
 $("exportKammCsv").addEventListener("click",()=>{try{
-  const p=currentTubeProfile();downloadText(`VELOXIS_TUBE_${size}_S${Math.round(inputs().station*100)}.csv`,profileToCsv(p),"text/csv");
+  const p=currentTubeProfile();downloadText(`VELOXIS_${canonicalMemberId(activeFrameMember)}_${size}_S${Math.round(inputs().station*100)}.csv`,profileToCsv(p),"text/csv");
 }catch(e){alert("Profile export blocked: "+e.message);}});
 $("exportKammJson").addEventListener("click",()=>{try{
-  const p=currentTubeProfile();downloadText(`VELOXIS_TUBE_${size}_S${Math.round(inputs().station*100)}.json`,profileToJson(p,profileExportMeta()),"application/json");
+  const p=currentTubeProfile();downloadText(`VELOXIS_${canonicalMemberId(activeFrameMember)}_${size}_S${Math.round(inputs().station*100)}.json`,profileToJson(p,profileExportMeta()),"application/json");
 }catch(e){alert("Profile export blocked: "+e.message);}});
 
 $("exportStationSweep").addEventListener("click",()=>{
@@ -716,18 +853,53 @@ $("exportLoftJson").addEventListener("click",()=>{try{
 
 document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("click",()=>viewer.setView(btn.dataset.view)));
 
+function registerStepReference(fileName,r,{bundled=false}={}){
+  stepLoaded=true;
+  stepReferenceMeta={...r,fileName,size:r.size||null,bundled};
+  const looksLikeEk75=/((r.?539)|(5.?3.?9))/i.test(fileName)&&/(e.?k75|ek75)/i.test(fileName);
+  const looksLikeFrameset=/(frameset|frame.*fork|visual.*frame)/i.test(fileName);
+  const sizeMatches=!r.size||r.size===size;
+  if(isBaselineVariant()&&looksLikeEk75&&looksLikeFrameset&&sizeMatches){
+    markSolved(state,"cad",{
+      file:fileName,
+      size:r.size,
+      meshCount:r.meshCount,
+      componentClasses:r.componentClasses,
+      axisConvention:r.axisConvention,
+      alignment:r.alignment,
+      at:new Date().toISOString()
+    });
+  }else{
+    const reason=!looksLikeEk75||!looksLikeFrameset
+      ?"STEP filename is not identified as the E-K75 frame/fork/seatpost frameset"
+      :!sizeMatches
+        ?`STEP size ${r.size} does not match selected size ${size}`
+        :"STEP loaded while live controls differ from the E-K75 baseline";
+    state.cad={...state.cad,status:"STALE",evidence:{reason,file:fileName,size:r.size}};
+  }
+  updateVisualPreview();
+  viewer.setView("SIDE");
+  render();
+}
+
 $("stepFile").addEventListener("change",async e=>{
   const f=e.target.files?.[0];if(!f)return;
   try{
     const wheelRadius=derivedGeometry(inputs()).wheelRadius;
-    const r=await viewer.loadStep(f,{wheelRadius});
-    stepLoaded=true;
-    const looksLikeEk75=/((r.?539)|(5.?3.?9))/i.test(f.name)&&/(e.?k75|ek75)/i.test(f.name);
-    if(isBaselineVariant()&&looksLikeEk75)markSolved(state,"cad",{file:f.name,meshCount:r.meshCount,axisConvention:r.axisConvention,at:new Date().toISOString()});
-    else state.cad={...state.cad,status:"STALE",evidence:{reason:looksLikeEk75?"STEP loaded while controls differ from E-K75 baseline":"STEP filename not identified as E-K75 Rev 5.3.9 reference",file:f.name}};
-    updateVisualPreview();viewer.setView("SIDE");render();
+    const r=await viewer.loadStep(f,{wheelRadius,preview:latestPreview});
+    registerStepReference(f.name,r);
   }catch(err){alert("STEP load failed: "+err.message);}
 });
+
+async function tryLoadBundledFrameset(){
+  try{
+    const wheelRadius=derivedGeometry(inputs()).wheelRadius;
+    const r=await viewer.loadStepUrl(DEFAULT_STEP_ASSET,{wheelRadius,preview:latestPreview});
+    registerStepReference(r.fileName,r,{bundled:true});
+  }catch{
+    renderPreviewBadge();
+  }
+}
 
 $("resultFile").addEventListener("change",async e=>{
   const f=e.target.files?.[0];if(!f)return;
@@ -767,7 +939,7 @@ $("bridgeRun").addEventListener("click",async()=>{
   const b=new VayuBridge({token});
   const i=inputs();
   if(!isKammBaselineForStation(i)||!loftGeometryIsBridgeSafe()){
-    $("bridgeOut").textContent="BLOCKED — current geometry is outside the existing CAD bridge contract. Reset Head Angle to the size baseline, clear all Datum Studio offsets, set DSS+ drop to 0 mm, reset the controlled K75 section, use C2 loft preview, zero twist, and disable current-section injection before controlled CAD regeneration. Development OBJ/STL/JSON exports remain available.";
+    $("bridgeOut").textContent="BLOCKED — current geometry is outside the existing CAD bridge contract. Reset Head Angle and every member section to the size baseline, clear all Datum Studio offsets, set DSS+ drop to 0 mm, use C2 loft preview, and zero twist before controlled CAD regeneration. Development OBJ/STL/JSON exports remain available.";
     return;
   }
   const payload={
@@ -793,8 +965,16 @@ $("bridgeRun").addEventListener("click",async()=>{
 });
 
 function syncMemberSelection(id){
-  activeFrameMember=id;
-  document.querySelectorAll(".member-tab").forEach(btn=>btn.classList.toggle("active",btn.dataset.member===id));
+  const next=canonicalMemberId(id);
+  if(FRAME_MEMBER_LIBRARY[activeFrameMember]){
+    try{captureActiveMemberDraft({dirty:Boolean(memberDrafts[activeFrameMember]?.dirty)});}catch{}
+  }
+  activeFrameMember=FRAME_MEMBER_LIBRARY[next]?next:"DOWN_TUBE";
+  loadMemberIntoEditor(activeFrameMember);
+  document.querySelectorAll(".member-tab").forEach(btn=>{
+    btn.classList.toggle("active",canonicalMemberId(btn.dataset.member)===activeFrameMember);
+  });
+  viewer.highlightFrameMember(activeFrameMember,{notify:false});
 }
 
 function setAnalysisView(name){
@@ -846,7 +1026,6 @@ function setupDashboardShell(){
   document.querySelectorAll(".member-tab").forEach(btn=>{
     btn.addEventListener("click",()=>{
       syncMemberSelection(btn.dataset.member);
-      viewer.highlightFrameMember(btn.dataset.member);
       render();
     });
   });
@@ -884,3 +1063,4 @@ seedControls();
 updateVisualPreview();
 viewer.setView("SIDE");
 render();
+tryLoadBundledFrameset();

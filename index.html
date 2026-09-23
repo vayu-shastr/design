@@ -52,7 +52,8 @@
         <label>Tyre height <input id="tyreH" type="number" step=".5"></label>
         <label>Wheelbase <input id="wheelbase" type="number" step=".1"></label>
         <label>Chainstay <input id="chainstay" type="number" step=".1"></label>
-        <label>Seatstay target <input id="seatstay" type="number" step=".1"></label>
+        <label>Seat tube length <input id="seatTubeLength" type="number" min="250" step=".5"></label>
+        <label>Seatstay (derived) <input id="seatstay" type="number" step=".1" disabled></label>
         <label>BB drop <input id="bbDrop" type="number" step=".1"></label>
         <label>Crank <input id="crank" type="number" step=".5"></label>
         <label>Fork offset <input id="offset" type="number" step=".1"></label>
@@ -101,11 +102,13 @@
           <button class="member-tab" data-member="TOP_TUBE">Top Tube</button>
           <button class="member-tab" data-member="SEAT_TUBE">Seat Tube</button>
           <button class="member-tab" data-member="HEAD_TUBE">Head Tube</button>
-          <button class="member-tab" data-member="CHAINSTAY_L">Chainstay</button>
-          <button class="member-tab" data-member="SEATSTAY_L">Seatstay</button>
-          <button class="member-tab" data-member="FORK_BLADE_L">Fork</button>
+          <button class="member-tab" data-member="CHAINSTAY">Chainstay</button>
+          <button class="member-tab" data-member="SEATSTAY">Seatstay</button>
+          <button class="member-tab" data-member="FORK">Fork</button>
+          <button class="member-tab" data-member="SEATPOST">Seatpost</button>
         </div>
-        <div class="surface-note">Down tube = controlled K75 surface when settings match authority. Other members = development visualization surfaces until separately governed by VEDM.</div>
+        <div id="memberAuthorityNote" class="surface-note">Down tube uses the controlled K75 station family. Exact monocoque closure is supplied by the frame/fork/seatpost STEP.</div>
+        <div id="memberEditScope" class="member-edit-scope">EDIT TARGET · DOWN TUBE ONLY — all other member drafts are locked</div>
         <label>Preset <select id="profilePreset"></select></label>
         <label>Profile family <select id="profileFamily"><option value="KAMM_NACA">Kamm-tail / NACA parent</option><option value="ELLIPSE">Ellipse</option><option value="SUPERELLIPSE">Superellipse</option></select></label>
         <label>Chord / length <input id="kammChord" type="number" min="1" step=".1"></label>
@@ -115,8 +118,8 @@
         <label>Section rotation <input id="profileRotation" type="number" min="-90" max="90" step=".5" value="0"></label>
 
         <div class="studio-actions">
-          <button id="kammFromStation">Use station</button>
-          <button id="kammReset">Reset K75</button>
+          <button id="kammFromStation">Use member station</button>
+          <button id="kammReset">Reset selected member</button>
         </div>
 
         <div class="section-preview-title">Cross-Section Preview</div>
@@ -149,8 +152,8 @@
           <label>Longitudinal rings <input id="loftRings" type="number" min="3" max="240" step="2" value="41"></label>
           <label>Section points <input id="loftPoints" type="number" min="24" max="240" step="8" value="72"></label>
           <label>End twist <input id="loftTwist" type="number" min="-90" max="90" step=".5" value="0"></label>
-          <label class="check-label"><span>Inject current section</span><input id="loftUseCurrent" type="checkbox"></label>
-          <label class="check-label"><span>Wireframe overlay</span><input id="loftWireframe" type="checkbox" checked></label>
+          <label class="check-label"><span>Apply edited section to selected member</span><input id="loftUseCurrent" type="checkbox" checked></label>
+          <label class="check-label"><span>Selected-member wireframe</span><input id="loftWireframe" type="checkbox"></label>
           <div id="loftStats" class="mono compare-box">Loft preview not generated.</div>
           <div class="studio-actions"><button id="exportLoftObj">OBJ</button><button id="exportLoftStl">STL</button><button id="exportLoftJson">Loft JSON</button></div>
         </div>
@@ -159,13 +162,14 @@
 
     <section id="viewportWrap" class="centre-stage">
       <div id="toolbar" class="viewport-toolbar">
-        <label class="file">Load STEP<input id="stepFile" type="file" accept=".step,.stp"></label>
+        <label class="file">Load frame/fork/seatpost STEP<input id="stepFile" type="file" accept=".step,.stp"></label>
         <label class="file">Load result JSON<input id="resultFile" type="file" accept=".json"></label>
         <button data-view="SIDE">SIDE</button><button data-view="TOP">TOP</button><button data-view="FRONT">FRONT</button><button data-view="ISO">ISO</button>
         <button id="resetField">Reset result colours</button>
         <span id="previewBadge" class="preview-badge">LIVE PREVIEW · NO STEP</span>
       </div>
 
+      <div class="step-source" id="stepSource">Exact monocoque source: load the E-K75 frame/fork/seatpost STEP.</div>
       <div class="viewport-frame">
         <div class="viewport-legend">
           <div><i class="legend-swatch development"></i>Development · Rev 5.3.9 E-K75</div>

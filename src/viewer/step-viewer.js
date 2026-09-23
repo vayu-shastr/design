@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import occtimportjs from "occt-import-js";
+import {canonicalMemberId} from "../engines/member-profiles.js";
 
 function colorRamp(t){
   t=Math.max(0,Math.min(1,t));
@@ -31,6 +32,42 @@ function finiteBox(objects){
   return box;
 }
 
+function percentile(values,q){
+  if(!values.length)return 0;
+  const sorted=[...values].sort((a,b)=>a-b);
+  return sorted[Math.max(0,Math.min(sorted.length-1,Math.round((sorted.length-1)*q)))];
+}
+
+function stepAssemblyDatum(geometries){
+  const box=new THREE.Box3();
+  const points=[];
+  for(const geometry of geometries){
+    const position=geometry.getAttribute("position");
+    if(!position)continue;
+    box.union(new THREE.Box3().setFromBufferAttribute(position));
+    for(let i=0;i<position.count;i++)points.push({
+      x:position.getX(i),y:position.getY(i),z:position.getZ(i)
+    });
+  }
+  const span=Math.max(1,box.max.x-box.min.x);
+  const band=Math.max(8,span*.045);
+  const rear=points.filter(p=>p.x<=box.min.x+band);
+  const front=points.filter(p=>p.x>=box.max.x-band);
+  return {
+    box,
+    rear:{x:box.min.x,y:percentile(rear.map(p=>p.y),.5),z:percentile(rear.map(p=>p.z),.12)},
+    front:{x:box.max.x,y:percentile(front.map(p=>p.y),.5),z:percentile(front.map(p=>p.z),.12)}
+  };
+}
+
+function componentClass(name){
+  const value=String(name||"").toLowerCase();
+  if(/seat[ _-]*post/.test(value))return "SEATPOST";
+  if(/fork|blade|crown/.test(value))return "FORK";
+  if(/frame|tube|stay|shell/.test(value))return "FRAME";
+  return "ASSEMBLY";
+}
+
 export class StepViewer{
   constructor(container,{onSelect}={}){
     this.container=container;
@@ -39,6 +76,10 @@ export class StepViewer{
     this.loftMeshes=[];
     this.frameSurfaceMeshes=[];
     this.frameSurfaceMap=new Map();
+    this.frameWireMeshes=[];
+    this.activeFrameMember="DOWN_TUBE";
+    this.frameWireframeEnabled=false;
+    this.stepMeta=null;
     this.occt=null;
     this.onSelect=onSelect||(()=>{});
     this.selected=null;
@@ -109,6 +150,8 @@ export class StepViewer{
       m.material.dispose();
     }
     this.meshes=[];
+    this.stepMeta=null;
+    this.referenceRoot.position.set(0,0,0);
   }
 
   clearPreview(){
@@ -128,11 +171,13 @@ export class StepViewer{
       else m.material?.dispose?.();
     }
     this.frameSurfaceMeshes=[];
+    this.frameWireMeshes=[];
     this.frameSurfaceMap.clear();
   }
 
   updateFrameSurfaces(model,{visible=true,wireframe=false,opacity=.9}={}){
     this.clearFrameSurfaces();
+    this.frameWireframeEnabled=Boolean(wireframe);
     if(!visible||!model?.surfaces?.length)return;
 
     for(const surface of model.surfaces){
@@ -143,13 +188,16 @@ export class StepViewer{
       g.computeBoundingBox();
       g.computeBoundingSphere();
 
+      const group=canonicalMemberId(surface.memberGroup||surface.id);
       const isControlled=String(surface.authority||"").includes("CONTROLLED");
-      const isFork=surface.id.startsWith("FORK_");
-      const baseColor=isControlled?0x27b8ea:(isFork?0x6b8fa5:0x2f789f);
-      const mat=new THREE.MeshStandardMaterial({
+      const isBlend=surface.role==="JUNCTION_BLEND"||surface.role==="JUNCTION_STRUCTURE";
+      const baseColor=isControlled?0x24bce8:(isBlend?0x245870:0x2c7698);
+      const mat=new THREE.MeshPhysicalMaterial({
         color:baseColor,
-        metalness:.06,
-        roughness:.3,
+        metalness:.02,
+        roughness:.34,
+        clearcoat:.35,
+        clearcoatRoughness:.48,
         transparent:true,
         opacity,
         side:THREE.DoubleSide,
@@ -158,28 +206,67 @@ export class StepViewer{
       const mesh=new THREE.Mesh(g,mat);
       mesh.userData={
         name:surface.id,
+        memberGroup:group,
+        role:surface.role||"MEMBER_SURFACE",
+        relatedMembers:(surface.relatedMembers||[]).map(canonicalMemberId),
         kind:"VAEA_FRAME_SURFACE",
         authority:surface.authority,
-        surfaceAreaMm2:surface.surfaceAreaMm2
+        surfaceAreaMm2:surface.surfaceAreaMm2,
+        baseColor
       };
       this.frameSurfaceRoot.add(mesh);
       this.frameSurfaceMeshes.push(mesh);
-      this.frameSurfaceMap.set(surface.id,mesh);
+      if(!this.frameSurfaceMap.has(group))this.frameSurfaceMap.set(group,[]);
+      this.frameSurfaceMap.get(group).push(mesh);
 
-      if(wireframe){
-        const wg=new THREE.WireframeGeometry(g);
-        const wm=new THREE.LineBasicMaterial({color:0x7dd7f5,transparent:true,opacity:.12});
-        const lines=new THREE.LineSegments(wg,wm);
-        lines.userData={name:surface.id+"_WIREFRAME",kind:"VAEA_FRAME_SURFACE_GUIDE"};
-        this.frameSurfaceRoot.add(lines);
-        this.frameSurfaceMeshes.push(lines);
-      }
+      const wg=new THREE.WireframeGeometry(g);
+      const wm=new THREE.LineBasicMaterial({color:0x9ceaff,transparent:true,opacity:.3});
+      const lines=new THREE.LineSegments(wg,wm);
+      lines.visible=false;
+      lines.userData={
+        name:surface.id+"_WIREFRAME",
+        memberGroup:group,
+        guideFor:group,
+        role:surface.role||"MEMBER_SURFACE",
+        kind:"VAEA_FRAME_SURFACE_GUIDE"
+      };
+      this.frameSurfaceRoot.add(lines);
+      this.frameSurfaceMeshes.push(lines);
+      this.frameWireMeshes.push(lines);
     }
+    this.highlightFrameMember(this.activeFrameMember,{notify:false});
   }
 
-  highlightFrameMember(id){
-    const mesh=this.frameSurfaceMap.get(id);
-    if(mesh)this.select(mesh);
+  highlightFrameMember(id,{notify=true}={}){
+    const group=canonicalMemberId(id);
+    this.activeFrameMember=group;
+    const hasStep=this.meshes.length>0;
+    let primary=null;
+    for(const object of this.frameSurfaceMeshes){
+      if(object.isLineSegments){
+        object.visible=this.frameWireframeEnabled&&object.userData.guideFor===group&&object.userData.role==="MEMBER_SURFACE";
+        continue;
+      }
+      const selected=object.userData.memberGroup===group;
+      const related=object.userData.relatedMembers?.includes(group);
+      if(selected&&!primary)primary=object;
+      object.material.opacity=selected?.98:related?(hasStep?.2:.52):(hasStep?.035:.2);
+      object.material.transparent=object.material.opacity<1;
+      object.material.depthWrite=selected||(!hasStep&&related);
+      object.material.color.setHex(selected?0x35d4ff:object.userData.baseColor);
+      object.material.emissive.setHex(selected?0x0d3444:0x000000);
+      object.material.needsUpdate=true;
+    }
+    if(notify&&primary){
+      this.selected=primary;
+      this.onSelect({
+        name:primary.userData.name,
+        memberGroup:group,
+        kind:primary.userData.kind,
+        meshIndex:null,
+        datumKey:null
+      });
+    }
   }
 
   clearLoft(){
@@ -272,7 +359,15 @@ export class StepViewer{
     geometry.computeBoundingSphere();
   }
 
-  async loadStep(file,{wheelRadius=346}={}){
+  async loadStepUrl(url,options={}){
+    const response=await fetch(url);
+    if(!response.ok)throw new Error("STEP asset unavailable: "+response.status);
+    const blob=await response.blob();
+    const file=new File([blob],url.split("/").at(-1)||"frameset.step",{type:"model/step"});
+    return this.loadStep(file,options);
+  }
+
+  async loadStep(file,{wheelRadius=346,preview=null}={}){
     this.clearReference();
     const occt=await this.initOcct();
     const bytes=new Uint8Array(await file.arrayBuffer());
@@ -287,26 +382,70 @@ export class StepViewer{
       if(idx)g.setIndex(idx);
       return {m,meshIndex,g};
     });
+    if(!raw.length)throw new Error("STEP contains no tessellated bodies");
     const axisMap=this.determineAxisMap(raw.map(x=>x.g));
+    for(const item of raw)this.remapToVedmAxes(item.g,axisMap);
+    const datum=stepAssemblyDatum(raw.map(x=>x.g));
+    const targetRear=preview?.nodes?.rear||{x:0,y:0,z:wheelRadius};
+    const targetFront=preview?.nodes?.front||{x:datum.front.x-datum.rear.x,y:0,z:wheelRadius};
+    const sourceAxleZ=(datum.rear.z+datum.front.z)/2;
+    const targetAxleZ=(targetRear.z+targetFront.z)/2;
+    this.referenceRoot.position.set(
+      targetRear.x-datum.rear.x,
+      -(datum.box.min.y+datum.box.max.y)/2,
+      targetAxleZ-sourceAxleZ
+    );
 
+    const componentClasses=new Set();
     for(const {m,meshIndex,g} of raw){
-      this.remapToVedmAxes(g,axisMap);
-      const mat=new THREE.MeshStandardMaterial({
-        color:0x738291,metalness:.06,roughness:.62,side:THREE.DoubleSide,
-        transparent:true,opacity:.68,vertexColors:false
+      const component=componentClass(m.name);
+      componentClasses.add(component);
+      const mat=new THREE.MeshPhysicalMaterial({
+        color:0x667887,
+        metalness:.08,
+        roughness:.42,
+        clearcoat:.25,
+        clearcoatRoughness:.55,
+        side:THREE.DoubleSide,
+        transparent:true,
+        opacity:.92,
+        vertexColors:false
       });
       const mesh=new THREE.Mesh(g,mat);
-      mesh.userData={meshIndex,name:m.name||("STEP mesh "+meshIndex),kind:"STEP_REFERENCE"};
+      mesh.userData={
+        meshIndex,
+        name:m.name||("STEP mesh "+meshIndex),
+        component,
+        sourceFile:file.name,
+        kind:"STEP_REFERENCE"
+      };
       this.referenceRoot.add(mesh);
       this.meshes.push(mesh);
     }
 
-    const box=finiteBox(this.meshes);
-    const min=box.min.clone();
-    this.referenceRoot.position.set(-min.x-wheelRadius,-(box.min.y+box.max.y)/2,-min.z);
-    this.setReferenceOpacity(.68);
+    const sizeMatch=file.name.match(/(?:^|[_-])(XS|S|M|L|XL)(?:[_-]|\.)/i);
+    this.stepMeta={
+      fileName:file.name,
+      size:sizeMatch?.[1]?.toUpperCase()||null,
+      componentClasses:[...componentClasses],
+      axisMap,
+      alignment:{
+        mode:preview?"AXLE_DATUM_TO_LIVE_PREVIEW":"AXLE_DATUM",
+        translation:this.referenceRoot.position.toArray()
+      }
+    };
+    this.setReferenceOpacity(.92);
+    this.highlightFrameMember(this.activeFrameMember,{notify:false});
     this.setView("SIDE");
-    return {meshCount:this.meshes.length,axisConvention:"X fore/aft · Y transverse · Z up",axisMap};
+    return {
+      meshCount:this.meshes.length,
+      fileName:file.name,
+      size:this.stepMeta.size,
+      componentClasses:this.stepMeta.componentClasses,
+      axisConvention:"X fore/aft · Y transverse · Z up",
+      axisMap,
+      alignment:this.stepMeta.alignment
+    };
   }
 
   setReferenceOpacity(value){
@@ -364,7 +503,7 @@ export class StepViewer{
       this.previewMeshes.push(j);
     }
 
-    this.setReferenceOpacity(dirty?.24:.55);
+    this.setReferenceOpacity(this.stepMeta?(dirty?.72:.95):(dirty?.24:.55));
   }
 
   pick(e){
@@ -386,6 +525,7 @@ export class StepViewer{
     }
     this.onSelect({
       name:obj.userData.name||"unnamed",
+      memberGroup:obj.userData.memberGroup??null,
       kind:obj.userData.kind||"mesh",
       meshIndex:obj.userData.meshIndex??null,
       datumKey:obj.userData.datumKey??null

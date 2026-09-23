@@ -14,6 +14,18 @@ Development work is performed on a branch and merged only after test/evidence re
 
 - [Rev 5.4 FK75 engineering closure HTML](docs/VELOXIS_VEDM_Rev5.4_FK75_VAEA_Engineering_Closure_2026-09-20.html) — mirrored reference; VEDM repo remains design authority.
 
+## Frame/fork/seatpost STEP authority
+
+The viewport treats the matching **frame + fork + seatpost STEP assembly** as the monocoque visual authority. The cyan parametric model is a selectable development overlay; it is not represented as a closed production B-rep.
+
+For automatic local/offline loading, copy the controlled Size-M file to:
+
+`public/cad/VELOXIS_R539_EK75_M_R4_POLISHED_VISUAL_FRAMESET.step`
+
+The same file can always be selected with **Load frame/fork/seatpost STEP**. Once imported, the STEP is rendered as the primary solid and only the selected development member is highlighted. The loader aligns the assembly to the live rear/front axle datum without scaling the CAD.
+
+XS, S, L and XL regenerate their own stack, reach, head tube, seat tube, wheelbase, fork and stay datums. Until matching all-size STEP bodies exist, those sizes remain clearly identified as generated development geometry; the Size-M STEP is never stretched and called exact CAD.
+
 ## One-command E-K75 CAD closure
 
 The workbench now contains a fail-hard local closure harness:
