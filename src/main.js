@@ -90,7 +90,7 @@ function loadSize(s){
   $("headsetStandard").value=baseline.headset.standard;
   $("headsetUpper").value=`${baseline.headset.upper_bearing_outer_diameter_mm} × ${baseline.headset.upper_bearing_inner_diameter_mm} × ${baseline.headset.upper_bearing_depth_mm} mm`;
   $("headsetLower").value=`${baseline.headset.lower_bearing_outer_diameter_mm} × ${baseline.headset.lower_bearing_inner_diameter_mm} × ${baseline.headset.lower_bearing_depth_mm} mm`;
-  $("headsetSteerer").value=`${baseline.headset.upper_steerer_diameter_mm} → ${baseline.headset.crown_race_seat_diameter_mm} mm tapered`;
+  $("headsetSteerer").value=`Ø${baseline.headset.fork_steerer_outer_diameter_mm} straight · Ø${baseline.headset.crown_race_seat_diameter_mm} crown seat`;
   $("junctionX").value=0;
   $("junctionY").value=0;
   $("junctionZ").value=0;
@@ -133,6 +133,7 @@ function inputs(){
       lowerBearingInnerDiameterMm:Number(baseline.headset.lower_bearing_inner_diameter_mm),
       lowerBearingDepthMm:Number(baseline.headset.lower_bearing_depth_mm),
       crownRaceSeatDiameterMm:Number(baseline.headset.crown_race_seat_diameter_mm),
+      forkSteererOuterDiameterMm:Number(baseline.headset.fork_steerer_outer_diameter_mm),
       lowerInnerChamferDeg:Number(baseline.headset.lower_inner_chamfer_deg),
       lowerOuterChamferDeg:Number(baseline.headset.lower_outer_chamfer_deg)
     },
@@ -434,7 +435,8 @@ function renderHeadset(){
   const hs=inputs().headset;
   $("headsetStatus").textContent=
     `${hs.standard} · upper ${hs.upperBearingOuterDiameterMm.toFixed(1)} × ${hs.upperBearingInnerDiameterMm.toFixed(2)} × ${hs.upperBearingDepthMm.toFixed(1)} mm · `+
-    `lower ${hs.lowerBearingOuterDiameterMm.toFixed(1)} × ${hs.lowerBearingInnerDiameterMm.toFixed(1)} × ${hs.lowerBearingDepthMm.toFixed(1)} mm · SUPPLIER UNFROZEN`;
+    `lower ${hs.lowerBearingOuterDiameterMm.toFixed(1)} × ${hs.lowerBearingInnerDiameterMm.toFixed(2)} × ${hs.lowerBearingDepthMm.toFixed(1)} mm · `+
+    `Ø${hs.forkSteererOuterDiameterMm.toFixed(1)} straight STEP steerer · SUPPLIER UNFROZEN`;
 }
 
 function seedKammFromStation({resetLambda=false,markClean=true}={}){
