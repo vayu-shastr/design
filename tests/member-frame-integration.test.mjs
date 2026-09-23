@@ -9,6 +9,7 @@ import {
   canonicalMemberId,
   createMemberDrafts,
   memberSectionSpec,
+  updateMemberDraft,
   withMemberSectionOverride
 } from "../src/engines/member-profiles.js";
 
@@ -47,6 +48,14 @@ test("every selectable member has a distinct finite reference section",()=>{
 test("member drafts are independent and local override injection preserves end controls",()=>{
   const drafts=createMemberDrafts(baseline,.35);
   assert.notDeepEqual(drafts.TOP_TUBE.profile,drafts.SEAT_TUBE.profile);
+  const changed=updateMemberDraft(drafts,"TOP_TUBE",{
+    ...drafts.TOP_TUBE,
+    profile:{...drafts.TOP_TUBE.profile,chord:92},
+    dirty:true
+  });
+  assert.equal(changed.TOP_TUBE.profile.chord,92);
+  assert.deepEqual(changed.DOWN_TUBE,drafts.DOWN_TUBE);
+  assert.deepEqual(changed.SEAT_TUBE,drafts.SEAT_TUBE);
   const sections=FRAME_MEMBER_LIBRARY.TOP_TUBE.sections;
   const profile=buildTubeProfile({family:"SUPERELLIPSE",chord:92,thickness:31,exponent:3});
   const edited=withMemberSectionOverride("TOP_TUBE",sections,{station:.35,profile,authorityMatch:false});
@@ -66,9 +75,14 @@ test("selected-member override changes that member without changing the controll
     preview,
     memberOverrides:{TOP_TUBE:{station:.5,profile,authorityMatch:false}}
   });
-  const area=(model,id)=>model.surfaces.find(s=>s.id===id).surfaceAreaMm2;
+  const surface=(model,id)=>model.surfaces.find(s=>s.id===id);
+  const area=(model,id)=>surface(model,id).surfaceAreaMm2;
   assert.ok(Math.abs(area(edited,"TOP_TUBE")-area(base,"TOP_TUBE"))>100);
   assert.equal(area(edited,"DOWN_TUBE"),area(base,"DOWN_TUBE"));
+  assert.deepEqual(surface(edited,"DOWN_TUBE").controls,surface(base,"DOWN_TUBE").controls);
+  assert.deepEqual(surface(edited,"DOWN_TUBE").vertices,surface(base,"DOWN_TUBE").vertices);
+  assert.deepEqual(surface(edited,"DOWN_TUBE").indices,surface(base,"DOWN_TUBE").indices);
+  assert.notDeepEqual(surface(edited,"TOP_TUBE").vertices,surface(base,"TOP_TUBE").vertices);
 });
 
 test("development frame includes seatpost and monocoque junction envelopes",()=>{
