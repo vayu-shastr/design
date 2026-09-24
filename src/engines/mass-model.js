@@ -8,9 +8,9 @@ export function calculateLaminateMass({patches,plies,materials,wastePct=0}){
   for(const ply of plies||[]){
     const patch=patches?.[ply.patchId];
     const mat=materials?.[ply.materialId];
-    if(!patch||!Number.isFinite(+patch.areaMm2)){rows.push({plyId:ply.id,status:"BLOCKED",reason:"patch area missing"});continue;}
+    if(!patch||!Number.isFinite(+patch.areaMm2)||+patch.areaMm2<=0){rows.push({plyId:ply.id,status:"BLOCKED",reason:"positive patch area missing"});continue;}
     const density=mat?.densityGcm3;
-    if(!Number.isFinite(+density)){rows.push({plyId:ply.id,status:"BLOCKED",reason:"material density missing"});continue;}
+    if(!Number.isFinite(+density)||+density<=0){rows.push({plyId:ply.id,status:"BLOCKED",reason:"positive material density missing"});continue;}
     const massG=plyMass({areaMm2:+patch.areaMm2,thicknessMm:+ply.thicknessMm,densityGcm3:+density,quantity:+(ply.quantity||1),wastePct});
     totalG+=massG;rows.push({plyId:ply.id,patchId:ply.patchId,massG,status:"ESTIMATED"});
   }
