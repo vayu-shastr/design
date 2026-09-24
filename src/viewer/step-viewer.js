@@ -358,9 +358,9 @@ export class StepViewer{
       const selected=object.userData.memberGroup===group;
       const related=object.userData.relatedMembers?.includes(group);
       if(selected&&!primary)primary=object;
-      object.material.opacity=selected?.98:related?(hasStep?.2:.52):(hasStep?.035:.2);
+      object.material.opacity=selected?.98:related?(hasStep?.24:.86):(hasStep?.07:.74);
       object.material.transparent=object.material.opacity<1;
-      object.material.depthWrite=selected||(!hasStep&&related);
+      object.material.depthWrite=!hasStep||selected||related;
       object.material.color.setHex(selected?0x35d4ff:object.userData.baseColor);
       object.material.emissive.setHex(selected?0x0d3444:0x000000);
       object.material.needsUpdate=true;
@@ -566,7 +566,7 @@ export class StepViewer{
     this.highlightFrameMember(this.activeFrameMember,{notify:false});
   }
 
-  updatePreview(preview,{dirty=true,tyreHeight=35,tyreWidth=35,showSkeleton=false}={}){
+  updatePreview(preview,{dirty=true,tyreHeight=35,tyreWidth=35,showSkeleton=false,showDatums=false}={}){
     this.clearPreview();
     const cyan=new THREE.MeshStandardMaterial({color:0x35c8ff,metalness:.04,roughness:.5,transparent:true,opacity:showSkeleton?.68:.28});
     const accent=new THREE.MeshStandardMaterial({color:0xffc857,metalness:.05,roughness:.45,transparent:true,opacity:.9});
@@ -592,16 +592,18 @@ export class StepViewer{
       this.previewMeshes.push(m);
     }
 
-    const datumMat=new THREE.MeshStandardMaterial({color:0xffc857,metalness:.08,roughness:.35,transparent:true,opacity:.95});
-    for(const key of ["rear","front","bb","seatTop","headTop","headBottom","seatstayAttach","forkMid"]){
-      const node=preview.nodes[key];
-      if(!node)continue;
-      const g=new THREE.SphereGeometry(key==="seatstayAttach"?8:6,16,10);
-      const m=new THREE.Mesh(g,datumMat.clone());
-      m.position.set(node.x,node.y,node.z);
-      m.userData={name:"DATUM_"+key.toUpperCase(),kind:"DATUM_POINT",datumKey:key};
-      this.previewRoot.add(m);
-      this.previewMeshes.push(m);
+    if(showDatums){
+      const datumMat=new THREE.MeshStandardMaterial({color:0xffc857,metalness:.08,roughness:.35,transparent:true,opacity:.95});
+      for(const key of ["rear","front","bb","seatTop","headTop","headBottom","seatstayAttach","forkMid"]){
+        const node=preview.nodes[key];
+        if(!node)continue;
+        const g=new THREE.SphereGeometry(key==="seatstayAttach"?8:6,16,10);
+        const m=new THREE.Mesh(g,datumMat.clone());
+        m.position.set(node.x,node.y,node.z);
+        m.userData={name:"DATUM_"+key.toUpperCase(),kind:"DATUM_POINT",datumKey:key};
+        this.previewRoot.add(m);
+        this.previewMeshes.push(m);
+      }
     }
 
     const crank=cylinderBetween(preview.nodes.bb,preview.nodes.crankEnd,5,accent);
