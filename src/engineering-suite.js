@@ -1,4 +1,4 @@
-import {buildParametricAssembly} from "./engines/assembly.js";
+import {buildParametricAssembly,buildFrameInterferenceEnvelopes} from "./engines/assembly.js";
 import {scanAssemblyInterferences} from "./engines/interference.js";
 import {toeOverlapSweep} from "./engines/toe-overlap.js";
 import {createPlyBook,addPly,removePly,summarizePlyBook,plyBookToCsv} from "./engines/ply-book.js";
@@ -56,10 +56,10 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     const preview=getPreview();if(!preview)return;
     const tyre=num("tyreW",35);
     assembly=buildParametricAssembly({preview,config:{wheels:{tyreWidthMm:tyre,tyreHeightMm:num("tyreH",35)}}});
-    interference=scanAssemblyInterferences(assembly,{minimumGapMm:num("suiteMinGap",2)});
+    interference=scanAssemblyInterferences({components:[...assembly.components,...buildFrameInterferenceEnvelopes(preview)]},{minimumGapMm:num("suiteMinGap",2)});
     toe=toeOverlapSweep({
       bb:preview.nodes.bb,frontAxle:preview.nodes.front,wheelRadius:preview.wheelRadius,
-      crankLength:num("crank",170),shoeLengthMm:num("suiteShoeLength",275),
+      crankLength:num("crank",170),tyreWidthMm:tyre,shoeLengthMm:num("suiteShoeLength",275),
       cleatFromHeelMm:num("suiteCleatHeel",165),shoeWidthMm:num("suiteShoeWidth",100)
     });
     lastGeometryFingerprint=geometryFingerprint();
