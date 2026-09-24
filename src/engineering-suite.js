@@ -32,7 +32,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   let qc=qcRegister([]);
   let validation=createValidationMatrix({configurationId:getConfigurationId()});
   let bom=defaultBikeBom();
-  let comparisonSnapshot=null,cfdResult=null;
+  let comparisonSnapshot=null,cfdResult=null,simCaseId=null;
   const patchAreas={},materialDensity={};
   let lastGeometryFingerprint=null;
 
@@ -204,6 +204,22 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     $("suiteSimHealth")?.addEventListener("click",async()=>{
       try{const b=new SimcenterBridge({baseUrl:text("suiteSimUrl","http://127.0.0.1:8794"),token:text("suiteSimToken")});$("suiteSimOut").textContent=JSON.stringify(await b.health(),null,2);}
       catch(e){$("suiteSimOut").textContent="Bridge unavailable/gated: "+e.message;}
+    });
+    $("suiteSimPrepare")?.addEventListener("click",async()=>{
+      try{
+        const bridge=new SimcenterBridge({baseUrl:text("suiteSimUrl","http://127.0.0.1:8794"),token:text("suiteSimToken")});
+        const caseDef=buildSimcenterStructuralCase({configurationId:getConfigurationId(),geometryFingerprint:geometryFingerprint(),meshRef:"CONTROLLED_MESH_REQUIRED",materialRef:"QUALIFIED_MATERIAL_CARD_REQUIRED",loadCases:["ISO4210_FRAME_FATIGUE_PEDALLING","ISO4210_FRAME_IMPACT"]});
+        const prepared=await bridge.prepare(caseDef);
+        simCaseId=prepared.caseId||prepared.id||null;
+        $("suiteSimOut").textContent=JSON.stringify({prepared,simCaseId},null,2);
+      }catch(e){$("suiteSimOut").textContent="Prepare blocked: "+e.message;}
+    });
+    $("suiteSimRun")?.addEventListener("click",async()=>{
+      try{
+        if(!simCaseId)throw new Error("prepare a case first");
+        const bridge=new SimcenterBridge({baseUrl:text("suiteSimUrl","http://127.0.0.1:8794"),token:text("suiteSimToken")});
+        $("suiteSimOut").textContent=JSON.stringify(await bridge.run(simCaseId),null,2);
+      }catch(e){$("suiteSimOut").textContent="Run blocked: "+e.message;}
     });
     $("suiteExportFeaCase")?.addEventListener("click",()=>{
       const c=buildSimcenterStructuralCase({configurationId:getConfigurationId(),geometryFingerprint:geometryFingerprint(),meshRef:"CONTROLLED_MESH_REQUIRED",materialRef:"QUALIFIED_MATERIAL_CARD_REQUIRED",loadCases:["ISO4210_FRAME_FATIGUE_PEDALLING","ISO4210_FRAME_IMPACT"]});
