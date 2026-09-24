@@ -1,0 +1,35 @@
+{
+  "schema": "VYNDI_CAD_AUTHORITY_V1",
+  "configuration": "R539-EK75",
+  "frameRevision": "5.3.9 E-K75",
+  "forkRevision": "5.4 FK75",
+  "rule": "Exact controlled STEP assemblies are never synthesized or stretched across sizes.",
+  "sizes": {
+    "XS": {
+      "expectedFile": "VELOXIS_R539_EK75_XS_R4_POLISHED_VISUAL_FRAMESET.step",
+      "status": "REQUIRED"
+    },
+    "S": {
+      "expectedFile": "VELOXIS_R539_EK75_S_R4_POLISHED_VISUAL_FRAMESET.step",
+      "status": "REQUIRED"
+    },
+    "M": {
+      "expectedFile": "VELOXIS_R539_EK75_M_R4_POLISHED_VISUAL_FRAMESET.step",
+      "status": "EXPECTED_LOCAL_AUTHORITY"
+    },
+    "L": {
+      "expectedFile": "VELOXIS_R539_EK75_L_R4_POLISHED_VISUAL_FRAMESET.step",
+      "status": "REQUIRED"
+    },
+    "XL": {
+      "expectedFile": "VELOXIS_R539_EK75_XL_R4_POLISHED_VISUAL_FRAMESET.step",
+      "status": "REQUIRED"
+    }
+  },
+  "requiredComponentClasses": [
+    "FRAME",
+    "FORK",
+    "SEATPOST"
+  ],
+  "releaseBoundary": "DEVELOPMENT_CAD_EVIDENCE_ONLY"
+}
