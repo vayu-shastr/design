@@ -78,7 +78,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       visible:$("suiteAssemblyVisible")?.checked!==false,
       showServiceEnvelopes:$("suiteServiceVisible")?.checked===true
     });
-    viewer.updateToeOverlap(toe,{visible:true});
+    viewer.updateToeOverlap(toe,{visible:$("suiteToeVisible")?.checked===true});
     render();
   }
 
@@ -110,7 +110,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       `<div class="suite-kpis">
         <span><b>${assembly?.components?.length||0}</b> components</span>
         <span class="${statusClass(interference?.status)}"><b>${safe(interference?.status)}</b> interference</span>
-        <span class="${statusClass(toe?.status)}"><b>${safe(toe?.status)}</b> toe</span>
+        <span class="${statusClass(toe?.status)}"><b>${safe(toe?.status)}</b> toe screen</span>
       </div>
       <div class="suite-mini">Governing envelope: ${gov?gov.a+" ↔ "+gov.b+" · "+gov.gapMm.toFixed(2)+" mm":"—"}<br>
       Toe minimum: ${toe?.governing?toe.governing.clearanceMm.toFixed(1)+" mm @ crank "+toe.governing.crankDeg+"°, steer "+toe.governing.steeringDeg+"°":"—"}<br>
@@ -200,6 +200,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     });
     $("suiteAssemblyVisible")?.addEventListener("change",redrawAssembly);
     $("suiteServiceVisible")?.addEventListener("change",redrawAssembly);
+    $("suiteToeVisible")?.addEventListener("change",()=>viewer.updateToeOverlap(toe,{visible:$("suiteToeVisible")?.checked===true}));
 
     $("suiteAddPly")?.addEventListener("click",()=>{
       try{
