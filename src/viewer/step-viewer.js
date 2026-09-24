@@ -557,12 +557,32 @@ export class StepViewer{
   }
 
   setReferenceOpacity(value){
-    for(const m of this.meshes){m.material.opacity=value;m.material.transparent=value<1;m.material.depthWrite=value>.35;m.material.needsUpdate=true;}
+    for(const m of this.meshes){
+      m.material.opacity=value;
+      m.material.transparent=value<1;
+      m.material.depthWrite=value>.35;
+      m.material.needsUpdate=true;
+    }
   }
 
   setReferenceMode(mode="GHOST"){
     this.referenceMode=mode==="PRIMARY"?"PRIMARY":"GHOST";
-    this.setReferenceOpacity(this.referenceMode==="PRIMARY"?.88:.16);
+    for(const m of this.meshes){
+      if(this.referenceMode==="PRIMARY"){
+        m.visible=true;
+        m.material.opacity=.88;
+        m.material.transparent=true;
+        m.material.depthWrite=true;
+      }else{
+        const cls=m.userData.component;
+        const structural=cls==="FRAME"||cls==="FORK"||cls==="SEATPOST";
+        m.visible=structural;
+        m.material.opacity=structural?.055:0;
+        m.material.transparent=true;
+        m.material.depthWrite=false;
+      }
+      m.material.needsUpdate=true;
+    }
     this.highlightFrameMember(this.activeFrameMember,{notify:false});
   }
 
@@ -619,8 +639,8 @@ export class StepViewer{
       this.previewMeshes.push(j);
     }
 
-    if(this.stepMeta){
-      this.setReferenceOpacity(this.referenceMode==="PRIMARY"?(dirty?.58:.9):.16);
+    if(this.stepMeta&&this.referenceMode==="PRIMARY"){
+      this.setReferenceOpacity(dirty?.58:.9);
     }
   }
 
@@ -659,14 +679,32 @@ export class StepViewer{
   setView(name){
     const box=this.sceneBox(),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
     const span=Math.max(size.x,size.y,size.z,600);
+    const vFov=THREE.MathUtils.degToRad(this.camera.fov);
+    const hFov=2*Math.atan(Math.tan(vFov/2)*Math.max(this.camera.aspect,.25));
+    const fitDistance=(width,height,margin=1.08)=>Math.max(
+      (Math.max(height,1)/2)/Math.tan(vFov/2),
+      (Math.max(width,1)/2)/Math.tan(hFov/2)
+    )*margin;
     this.controls.target.copy(center);
     this.camera.up.set(0,0,1);
-    if(name==="SIDE")this.camera.position.set(center.x,center.y-span*1.16,center.z+span*.02);
-    else if(name==="TOP"){this.camera.position.set(center.x,center.y,center.z+span*1.34);this.camera.up.set(0,1,0);}
-    else if(name==="FRONT")this.camera.position.set(center.x+span*1.34,center.y,center.z);
-    else this.camera.position.set(center.x+span*.78,center.y-span*.86,center.z+span*.58);
-    this.camera.near=Math.max(.1,span/5000);
-    this.camera.far=span*20;
+
+    if(name==="SIDE"){
+      const d=fitDistance(size.x,size.z,1.06);
+      this.camera.position.set(center.x,center.y-d,center.z);
+    }else if(name==="TOP"){
+      const d=fitDistance(size.x,size.y,1.08);
+      this.camera.position.set(center.x,center.y,center.z+d);
+      this.camera.up.set(0,1,0);
+    }else if(name==="FRONT"){
+      const d=fitDistance(size.y,size.z,1.10);
+      this.camera.position.set(center.x+d,center.y,center.z);
+    }else{
+      const d=fitDistance(Math.hypot(size.x,size.y),size.z,1.18);
+      this.camera.position.set(center.x+d*.62,center.y-d*.72,center.z+d*.48);
+    }
+    const distance=this.camera.position.distanceTo(center);
+    this.camera.near=Math.max(.1,distance/5000);
+    this.camera.far=Math.max(span*20,distance*10);
     this.camera.updateProjectionMatrix();
     this.controls.update();
   }
