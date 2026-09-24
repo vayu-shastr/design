@@ -621,3 +621,34 @@ h3{font-size:10px}
   .reference-diagnostics{grid-template-columns:1fr 1fr}
   .section-visual-card{grid-column:1/-1}
 }
+
+
+/* FEA / scalar result presentation */
+.result-legend{
+  position:absolute;z-index:6;left:10px;top:12px;width:104px;
+  padding:8px;border:1px solid #2f5f79;border-radius:3px;
+  background:rgba(3,10,15,.88);box-shadow:0 8px 22px rgba(0,0,0,.28);
+  color:#d6eaf6;pointer-events:none
+}
+.result-legend[hidden]{display:none!important}
+.result-legend-title{font-size:8px;font-weight:800;letter-spacing:.06em;color:#e7f6ff;line-height:1.25}
+.result-legend-case{margin-top:3px;font-size:6.5px;color:#82a6b9;line-height:1.25}
+.result-legend-body{display:grid;grid-template-columns:16px 1fr;gap:7px;height:150px;margin:7px 0}
+.result-gradient{
+  width:16px;height:150px;border:1px solid rgba(255,255,255,.22);
+  background:linear-gradient(to top,#00195c 0%,#00bfff 25%,#26e637 50%,#ffd000 75%,#ff1900 100%)
+}
+.result-ticks{display:flex;flex-direction:column;justify-content:space-between;font:6.5px ui-monospace,SFMono-Regular,Consolas;color:#a8c0cf}
+.result-ticks b{color:#eef8ff;font-weight:700}
+.result-legend-source{font-size:6px;line-height:1.3;color:#7594a7;word-break:break-word}
+.result-tile{cursor:pointer}
+.result-tile.result-loaded{border-color:#2e8eba}
+.result-tile.result-active{
+  border-color:#65d8ff!important;
+  box-shadow:inset 0 0 0 1px rgba(101,216,255,.24),0 0 12px rgba(35,177,232,.12)!important
+}
+.result-tile.result-active:after{
+  content:"ACTIVE MAP";position:absolute;top:5px;right:5px;
+  padding:2px 3px;border:1px solid #2b7fa4;background:#072234;
+  color:#6ddcff;font-size:5.5px;letter-spacing:.06em
+}
