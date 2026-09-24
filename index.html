@@ -252,6 +252,132 @@
         <div id="revisionContext" class="governance-readout"></div>
       </section>
 
+      <section id="engineeringSuitePanel" class="panel suite-panel" data-analysis-view="structure laminate clearance validation">
+        <div class="panel-head"><h3>Integrated Engineering Suite</h3><span class="panel-kicker">15-module development environment</span></div>
+
+        <details open>
+          <summary>1–3 · Assembly / Interference / Toe overlap</summary>
+          <label class="check-label"><span>Show component assembly</span><input id="suiteAssemblyVisible" type="checkbox" checked></label>
+          <div class="suite-form-grid">
+            <label>BB shell width <input id="suiteBbWidth" type="number" value="85.5" step=".1"></label>
+            <label>Seatpost Ø <input id="suiteSeatpostDia" type="number" value="27.2" step=".1"></label>
+            <label>Rim internal <input id="suiteRimInternal" type="number" value="25" step=".5"></label>
+            <label>Rim depth <input id="suiteRimDepth" type="number" value="45" step="1"></label>
+            <label>Front rotor <input id="suiteFrontRotor" type="number" value="160" step="10"></label>
+            <label>Rear rotor <input id="suiteRearRotor" type="number" value="140" step="10"></label>
+            <label>Front axle width <input id="suiteFrontAxle" type="number" value="100" step="1"></label>
+            <label>Rear axle width <input id="suiteRearAxle" type="number" value="142" step="1"></label>
+            <label>Stem length <input id="suiteStemLength" type="number" value="90" step="5"></label>
+            <label>Routing port Ø <input id="suitePortDia" type="number" value="6" step=".5"></label>
+          </div>
+          <label>Min envelope gap <input id="suiteMinGap" type="number" value="2" step=".5"></label>
+          <label>Shoe length <input id="suiteShoeLength" type="number" value="275" step="1"></label>
+          <label>Cleat from heel <input id="suiteCleatHeel" type="number" value="165" step="1"></label>
+          <label>Shoe width <input id="suiteShoeWidth" type="number" value="100" step="1"></label>
+          <div id="suiteAssemblySummary" class="suite-box"></div>
+        </details>
+
+        <details>
+          <summary>4–5 · Ply Book / CAD–FEA traceability</summary>
+          <div class="suite-form-grid">
+            <label>Ply ID <input id="suitePlyId" value="PLY-001"></label>
+            <label>Patch ID <input id="suitePatchId" value="DTHT-P01"></label>
+            <label>Material ID <input id="suiteMaterialId" list="suiteMaterialOptions" value="TC750_T700S12K_TWILL_120"></label><datalist id="suiteMaterialOptions"></datalist>
+            <label>Orientation <select id="suitePlyOrientation"><option value="0">0°</option><option value="45">+45°</option><option value="-45">-45°</option><option value="90">90°</option></select></label>
+            <label>Ply thickness <input id="suitePlyThickness" type="number" value=".224" step=".001"></label>
+            <label>Quantity <input id="suitePlyQty" type="number" value="1" min="1"></label>
+            <label>Side <select id="suitePlySide"><option>BOTH</option><option>LEFT</option><option>RIGHT</option></select></label>
+            <label>Surface <select id="suitePlySurface"><option>OML</option><option>IML</option><option>MID</option></select></label>
+            <label>Clocking <input id="suitePlyClocking" type="number" value="0" step=".5"></label>
+            <label>Overlap <input id="suitePlyOverlap" type="number" value="0" step=".5"></label>
+            <label>Termination <select id="suitePlyTermination"><option>STAGGERED</option><option>FEATHERED</option><option>FULL</option></select></label>
+            <label>Patch area mm² <input id="suitePatchArea" type="number" value="0" step="10"></label>
+            <label>Density g/cm³ <input id="suiteMaterialDensity" type="number" value="0" step=".01"></label>
+          </div>
+          <div class="studio-actions"><button id="suiteAddPly">Add controlled ply</button><button id="suiteExportPly">Export Ply CSV</button></div>
+          <label class="file suite-file">Load supplier material JSON<input id="suiteMaterialFile" type="file" accept=".json"></label>
+          <div class="panel-subtitle">CLT / ABD load vector</div>
+          <div class="suite-form-grid">
+            <label>Nx <input id="suiteNx" type="number" value="0" step="1"></label>
+            <label>Ny <input id="suiteNy" type="number" value="0" step="1"></label>
+            <label>Nxy <input id="suiteNxy" type="number" value="0" step="1"></label>
+            <label>Mx <input id="suiteMx" type="number" value="0" step="1"></label>
+            <label>My <input id="suiteMy" type="number" value="0" step="1"></label>
+            <label>Mxy <input id="suiteMxy" type="number" value="0" step="1"></label>
+          </div>
+          <button id="suiteAnalyseLaminate" class="wide-button">Run CLT / failure analysis</button>
+          <div id="suiteLaminateAnalysis" class="suite-box">No laminate solve has been run.</div>
+          <div id="suitePlySummary" class="suite-box"></div>
+          <div id="suitePlyRows" class="suite-table"></div>
+          <div id="suiteTraceSummary" class="suite-box"></div>
+        </details>
+
+        <details>
+          <summary>6–7 · Simcenter / CFD</summary>
+          <label>Simcenter bridge <input id="suiteSimUrl" value="http://127.0.0.1:8794"></label>
+          <label>Bridge token <input id="suiteSimToken" type="password" autocomplete="off"></label>
+          <div class="studio-actions"><button id="suiteSimHealth">Bridge health</button><button id="suiteSimPrepare">Prepare FEA case</button><button id="suiteSimRun">Run prepared case</button><button id="suiteExportFeaCase">Export FEA case</button><button id="suiteExportCfdCase">Export CFD case</button></div>
+          <label class="file suite-file">Load CFD result JSON<input id="suiteCfdFile" type="file" accept=".json"></label>
+          <pre id="suiteSimOut" class="suite-pre"></pre>
+          <div id="suiteCfdOut" class="suite-box">CFD solver result not loaded.</div>
+        </details>
+
+        <details>
+          <summary>8–10 · Manufacturing / QC-NDT / Physical validation</summary>
+          <div class="suite-form-grid">
+            <label>Mfg stage <select id="suiteMfgStage"></select></label>
+            <label>Status <select id="suiteMfgStatus"><option>OPEN</option><option>PASS</option><option>FAIL</option><option>APPROVED</option></select></label>
+          </div>
+          <button id="suiteSetMfg" class="wide-button">Update manufacturing stage</button>
+          <div class="suite-form-grid">
+            <label>Inspection ID <input id="suiteInspectionId" value="NDT-001"></label>
+            <label>Zone <input id="suiteInspectionZone" value="DTHT-P01"></label>
+            <label>NDT method <select id="suiteNdtMethod"></select></label>
+            <label>Criterion <input id="suiteInspectionCriterion" value="Controlled criterion required"></label>
+            <label>Result <select id="suiteInspectionResult"><option>NOT_RUN</option><option>PASS</option><option>FAIL</option><option>NCR_ACCEPTED</option></select></label>
+          </div>
+          <button id="suiteAddInspection" class="wide-button">Add QC/NDT record</button>
+          <div class="suite-form-grid">
+            <label>Validation case <select id="suiteValidationCase"></select></label>
+            <label>Status <select id="suiteValidationStatus"><option>NOT_RUN</option><option>PASS</option><option>FAIL</option><option>WAIVED_WITH_AUTHORITY</option></select></label>
+          </div>
+          <button id="suiteSetValidation" class="wide-button">Update validation case</button>
+          <div id="suiteMfgSummary" class="suite-box"></div>
+        </details>
+
+        <details>
+          <summary>11–12 · Frame mass / BOM mass</summary>
+          <div class="suite-form-grid">
+            <label>Waste % <input id="suiteWastePct" type="number" value="0" step=".5"></label>
+            <label>Insert mass g <input id="suiteInsertMass" type="number" value="0" step="1"></label>
+            <label>Paint mass g <input id="suitePaintMass" type="number" value="0" step="1"></label>
+            <label>Adhesive mass g <input id="suiteAdhesiveMass" type="number" value="0" step="1"></label>
+            <label>Hardware mass g <input id="suiteHardwareMass" type="number" value="0" step="1"></label>
+            <label>BOM item <input id="suiteBomId" value="FRAME"></label>
+            <label>Quantity <input id="suiteBomQty" type="number" value="1"></label>
+            <label>Mass g <input id="suiteBomMass" type="number" value="0" step="1"></label>
+          </div>
+          <button id="suiteBomSet" class="wide-button">Set BOM mass</button>
+          <div id="suiteBomSummary" class="suite-box"></div>
+        </details>
+
+        <details>
+          <summary>13 · Revision graphical diff</summary>
+          <div class="studio-actions"><button id="suiteExportSnapshot">Export current geometry snapshot</button><button id="suiteClearRevision">Clear ghost</button></div>
+          <label class="file suite-file">Load comparison snapshot<input id="suiteRevisionFile" type="file" accept=".json"></label>
+          <div id="suiteRevisionSummary" class="suite-box"></div>
+        </details>
+
+        <details>
+          <summary>14–15 · VYNDI OS evidence sync / Release readiness</summary>
+          <label>VYNDI OS endpoint <input id="suiteVyndiUrl" placeholder="Configured evidence API URL"></label>
+          <label>Evidence token <input id="suiteVyndiToken" type="password" autocomplete="off"></label>
+          <div class="studio-actions"><button id="suiteExportEvidence">Export evidence packet</button><button id="suitePushEvidence">Push to VYNDI OS</button></div>
+          <pre id="suiteEvidenceOut" class="suite-pre"></pre>
+          <div id="suiteReadiness" class="suite-box"></div>
+        </details>
+      </section>
+
       <section id="structurePanel" class="panel result-overview" data-analysis-view="structure">
         <div class="panel-head"><h3>Analysis Result Matrix</h3><span class="panel-kicker">solver governed</span></div>
         <div class="result-matrix">

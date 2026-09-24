@@ -341,3 +341,25 @@ input:disabled{opacity:.78;color:#8ca5b4;cursor:not-allowed}
   .authority-selector{grid-template-columns:1fr;gap:3px}
   .authority-selector select{max-width:260px}
 }
+
+
+/* Integrated engineering suite */
+.suite-panel details{margin:6px 0;padding:7px 0;border-top:1px solid #28475a;border-bottom:0}
+.suite-panel summary{font-size:9px;color:#9bdcff;letter-spacing:.08em}
+.suite-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.suite-form-grid label{grid-template-columns:1fr 96px;margin:3px 0}
+.suite-box{margin-top:6px;padding:8px;border:1px solid #28475a;border-radius:3px;background:#07141d;color:#9fb8c8;font-size:8.5px;line-height:1.5}
+.suite-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:6px}
+.suite-kpis span{padding:6px;border:1px solid #244154;background:#091720;text-align:center;font-size:7px}
+.suite-kpis b{display:block;font-size:10px;color:#e5f5fd}
+.suite-ok{color:#72dfad!important}
+.suite-warn{color:#ffd16b!important}
+.suite-bad{color:#ff8179!important}
+.suite-mini{font-size:7.5px;color:#7f9dad;line-height:1.45}
+.suite-table{display:grid;gap:4px;margin-top:6px}
+.suite-row{display:grid;grid-template-columns:1fr 1fr 1fr .8fr 24px;gap:4px;align-items:center;padding:5px;border:1px solid #213d4e;background:#081720;font-size:7.5px}
+.suite-row button{padding:2px 4px}
+.suite-empty{padding:7px;border:1px dashed #2a4759;color:#7896a8;font-size:8px}
+.suite-pre{max-height:120px;overflow:auto;margin:6px 0 0;padding:7px;border:1px solid #203b4c;background:#07121a}
+.suite-file{margin-top:6px}
+@media(max-width:1180px){.suite-form-grid{grid-template-columns:1fr}.suite-kpis{grid-template-columns:1fr}}

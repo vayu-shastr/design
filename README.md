@@ -151,3 +151,17 @@ The current VEDM baseline does not contain a frozen DSS+ drop dimension, so:
 - DSS+: dropped-seatstay development architecture.
 
 Only the controlled K75 down-tube station family is treated as controlled surface authority in this workbench. TT, ST and DSS+ remain development surfaces pending separate VEDM freeze.
+
+## Integrated engineering suite — 15 workstreams
+
+The workbench now carries a modular development environment for component assembly, interference/toe-overlap screening, Ply Book + CLT, CAD/FEA/ply traceability, Simcenter/CFD case exchange, manufacturing, QC/NDT, physical validation, frame/BOM mass, revision ghost-diff, VYNDI OS evidence sync and release-readiness review.
+
+Important boundaries:
+
+- parametric component and live-frame envelopes are development screening geometry; controlled supplier/STEP CAD closes release clearances;
+- Simcenter/NX and CFD execution only occurs through a configured localhost native runner;
+- missing material allowables remain missing; no fibre data are promoted into laminate allowables;
+- QC/NDT and physical-test results must be entered or imported as evidence;
+- VYNDI OS evidence sync is append-only and cannot auto-release Engineering authority.
+
+See [Engineering governance](docs/ENGINEERING_GOVERNANCE.md) and [Simcenter bridge contract](docs/SIMCENTER_BRIDGE_CONTRACT.md).

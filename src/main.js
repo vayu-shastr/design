@@ -18,6 +18,7 @@ import {
 import {computePreviewGeometry,EDITABLE_DATUMS} from "./engines/preview-geometry.js";
 import {StepViewer} from "./viewer/step-viewer.js";
 import {VayuBridge} from "./integrations/bridge-client.js";
+import {initEngineeringSuite} from "./engineering-suite.js";
 
 const $=id=>document.getElementById(id);
 const state=createState();
@@ -36,6 +37,7 @@ let selectedDatum="bb";
 let datumOverrides={};
 let loftError=null;
 let stepReferenceMeta=null;
+let engineeringSuite=null;
 const DEFAULT_STEP_ASSET=(import.meta.env.BASE_URL||"/")+"cad/VELOXIS_R539_EK75_M_R4_POLISHED_VISUAL_FRAMESET.step";
 
 const viewer=new StepViewer($("viewport"),{
@@ -322,6 +324,7 @@ function updateVisualPreview(){
       opacity:.91
     });
     viewer.highlightFrameMember(activeFrameMember,{notify:false});
+    engineeringSuite?.refreshGeometry();
   }catch(err){
     latestLoft=null;
     latestFrameSurfaceModel=null;
@@ -774,6 +777,7 @@ function render(){
   renderManufacturingValidationState();
   renderPreviewBadge();
   renderDashboardCompanion();
+  engineeringSuite?.render();
 }
 
 function applyPreset(id){
@@ -1133,6 +1137,14 @@ function setupDashboardShell(){
   setAnalysisView("structure");
 }
 
+engineeringSuite=initEngineeringSuite({
+  viewer,
+  getPreview:()=>latestPreview,
+  getInputs:inputs,
+  getState:()=>state,
+  getRevision:()=>authorityRevision,
+  getConfigurationId:()=>baseline.configuration_id
+});
 setupDashboardShell();
 seedControls();
 updateVisualPreview();
