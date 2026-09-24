@@ -332,7 +332,7 @@ export function buildVaeaFrameSurfaces({
     ["SEATSTAY_R",[rearRight,seatMidRight,seatRight]]
   ]){
     surfaces.push(buildMemberSurface({
-      id,memberGroup:"SEATSTAY",path:extendPath(path,10,18),
+      id,memberGroup:"SEATSTAY",path:extendPath(path,10,0),
       continuity:"C2",ringCount:25,pointsPerRing:40,
       sections:sectionsFor("SEATSTAY",memberOverrides)
     }));
