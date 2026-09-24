@@ -69,7 +69,9 @@ const DEFAULT_IGNORES=new Set([
   "BB_SHELL|CHAINRING","BB_SHELL|CRANK","HEADSET_UPPER|STEM",
   "BB_SHELL|FRAME_ENV_CHAINSTAY","BB_SHELL|FRAME_ENV_DOWN_TUBE","BB_SHELL|FRAME_ENV_SEAT_TUBE",
   "HEADSET_LOWER|FRAME_ENV_HEAD_TUBE","HEADSET_LOWER|FRAME_ENV_FORK_UPPER","HEADSET_UPPER|FRAME_ENV_HEAD_TUBE",
-  "SEATPOST|FRAME_ENV_SEAT_TUBE","AXLE_REAR|FRAME_ENV_CHAINSTAY","AXLE_REAR|FRAME_ENV_SEATSTAY","AXLE_FRONT|FRAME_ENV_FORK_LOWER"
+  "SEATPOST|FRAME_ENV_SEAT_TUBE","SEATPOST|FRAME_ENV_TOP_TUBE","STEM|HANDLEBAR",
+  "DI2_BATTERY|FRAME_ENV_DOWN_TUBE",
+  "AXLE_REAR|FRAME_ENV_CHAINSTAY","AXLE_REAR|FRAME_ENV_SEATSTAY","AXLE_FRONT|FRAME_ENV_FORK_LOWER"
 ]);
 function key(a,b){return [a.id,b.id].sort().join("|");}
 export function scanAssemblyInterferences(assembly,{minimumGapMm=2,ignorePairs=[]}={}){
@@ -78,19 +80,24 @@ export function scanAssemblyInterferences(assembly,{minimumGapMm=2,ignorePairs=[
   for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
     const a=items[i],b=items[j],k=key(a,b);
     if(ignored.has(k))continue;
+    if(a.kind==="frame_envelope"&&b.kind==="frame_envelope")continue;
     const gap=shapeGap(a,b);
     const service=a.kind==="service_envelope"||b.kind==="service_envelope";
-    const status=gap<0?(service?"SERVICE_BLOCKED":"INTERFERENCE"):gap<minimumGapMm?"MARGIN_LOW":"CLEAR";
+    const approximateFrame=a.kind==="frame_envelope"||b.kind==="frame_envelope";
+    const status=gap<0
+      ?(service?"SERVICE_BLOCKED":approximateFrame?"CAD_REQUIRED":"INTERFERENCE")
+      :gap<minimumGapMm?(approximateFrame?"CAD_REQUIRED":"MARGIN_LOW"):"CLEAR";
     rows.push({a:a.id,b:b.id,gapMm:gap,status,method:(a.shape==="torus"||b.shape==="torus"||a.shape==="disc"||b.shape==="disc")?"SHAPE_AWARE_ENVELOPE":"CONSERVATIVE_AABB_ENVELOPE"});
   }
   rows.sort((x,y)=>x.gapMm-y.gapMm);
   const hard=rows.filter(x=>x.status==="INTERFERENCE");
   const service=rows.filter(x=>x.status==="SERVICE_BLOCKED");
+  const cadRequired=rows.filter(x=>x.status==="CAD_REQUIRED");
   return {
-    status:hard.length?"FAIL":service.length?"PARTIAL_SERVICE":rows.some(x=>x.status==="MARGIN_LOW")?"PARTIAL":"PASS",
+    status:hard.length?"FAIL":service.length?"PARTIAL_SERVICE":cadRequired.length?"PARTIAL_CAD":rows.some(x=>x.status==="MARGIN_LOW")?"PARTIAL":"PASS",
     minimumGapMm,
-    governing:hard[0]||service[0]||rows[0]||null,
-    rows,hardInterferences:hard,serviceBlocks:service,
+    governing:hard[0]||service[0]||cadRequired[0]||rows[0]||null,
+    rows,hardInterferences:hard,serviceBlocks:service,cadRequired,
     authority:"DEVELOPMENT_SCREENING_ONLY"
   };
 }
