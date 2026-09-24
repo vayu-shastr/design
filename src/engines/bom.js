@@ -1,5 +1,8 @@
 export function createBom(items=[]){return {schema:"VYNDI_BOM_V1",items:items.map(normalizeItem),status:"DEVELOPMENT"};}
-function normalizeItem(x){return {id:String(x.id),description:String(x.description||x.id),qty:Number(x.qty??1),massG:x.massG==null?null:Number(x.massG),source:x.source||null,status:x.status||"UNVERIFIED"};}
+function normalizeItem(x){
+  const mass=x.massG==null?null:Number(x.massG);
+  return {id:String(x.id),description:String(x.description||x.id),qty:Number(x.qty??1),massG:Number.isFinite(mass)&&mass>0?mass:null,source:x.source||null,status:x.status||"UNVERIFIED"};
+}
 export function bomRollup(bom){
   let knownG=0,unknown=[];
   for(const i of bom?.items||[]){
