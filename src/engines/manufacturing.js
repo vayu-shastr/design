@@ -2,6 +2,7 @@ export const MANUFACTURING_STAGES=[
   "TOOLING_STRATEGY","MOULD_SPLIT","CORE_MANDREL","PLY_KIT","LAYUP","DEBULK","INSERTS",
   "BAGGING","CURE","DEMOLD","TRIM_DRILL","BOND_ASSEMBLE","FINISH","QC_NDT"
 ];
+function hasEvidence(row){return Array.isArray(row?.evidence)&&row.evidence.some(x=>String(x||"").trim());}
 export function createManufacturingPlan({configurationId,revision,stages={}}){
   return {
     schema:"VYNDI_MFG_PLAN_V1",configurationId,revision:revision||"DEVELOPMENT",
@@ -11,12 +12,19 @@ export function createManufacturingPlan({configurationId,revision,stages={}}){
 }
 export function updateManufacturingStage(plan,id,patch){
   if(!MANUFACTURING_STAGES.includes(id))throw new Error("Unknown manufacturing stage "+id);
-  return {...plan,stages:{...plan.stages,[id]:{...plan.stages[id],...patch}}};
+  const next={...plan.stages[id],...patch};
+  if(["PASS","APPROVED"].includes(String(next.status))&&!hasEvidence(next))throw new Error(id+" requires evidence before "+next.status);
+  return {...plan,stages:{...plan.stages,[id]:next}};
 }
 export function manufacturingGate(plan){
-  const rows=MANUFACTURING_STAGES.map(id=>({id,...plan.stages[id]}));
-  const failed=rows.filter(x=>x.status==="FAIL");
-  const open=rows.filter(x=>!["PASS","APPROVED"].includes(x.status));
+  const rows=MANUFACTURING_STAGES.map(id=>{
+    const row={id,...plan.stages[id]};
+    const evidenceOk=hasEvidence(row);
+    const effectiveStatus=["PASS","APPROVED"].includes(row.status)&&!evidenceOk?"EVIDENCE_REQUIRED":row.status;
+    return {...row,evidenceOk,effectiveStatus};
+  });
+  const failed=rows.filter(x=>x.effectiveStatus==="FAIL");
+  const open=rows.filter(x=>!["PASS","APPROVED"].includes(x.effectiveStatus));
   return {status:failed.length?"FAIL":open.length?"PARTIAL":"PASS",failed:failed.map(x=>x.id),open:open.map(x=>x.id),rows};
 }
 export function cureWindow({targetC,toleranceC=3,holdMin,pressureBar=null}){
