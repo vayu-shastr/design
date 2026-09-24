@@ -96,15 +96,20 @@ test("CFD and Simcenter integrations create governed external solver cases",()=>
   assert.equal(fea.status,"PREPARED_NOT_RUN");
 });
 
-test("manufacturing, QC/NDT and validation are lifecycle gates",()=>{
+test("manufacturing, QC/NDT and validation are evidence-backed lifecycle gates",()=>{
   let m=createManufacturingPlan({configurationId:"R539-EK75"});
   assert.equal(manufacturingGate(m).status,"PARTIAL");
-  for(const id of MANUFACTURING_STAGES)m=updateManufacturingStage(m,id,{status:"PASS"});
+  assert.throws(()=>updateManufacturingStage(m,MANUFACTURING_STAGES[0],{status:"PASS"}));
+  for(const id of MANUFACTURING_STAGES)m=updateManufacturingStage(m,id,{status:"PASS",evidence:["report:"+id]});
   assert.equal(manufacturingGate(m).status,"PASS");
-  const q=qcRegister([createInspection({id:"N1",zone:"DTHT",method:"ULTRASONIC",criterion:"controlled",result:"PASS"})]);
+
+  assert.throws(()=>createInspection({id:"N0",zone:"DTHT",method:"ULTRASONIC",criterion:"controlled",result:"PASS"}));
+  const q=qcRegister([createInspection({id:"N1",zone:"DTHT",method:"ULTRASONIC",criterion:"controlled",result:"PASS",evidence:["NDT-REPORT-1"]})]);
   assert.equal(qcDisposition(q).status,"PASS");
+
   let v=createValidationMatrix({configurationId:"R539-EK75"});
-  for(const id of VALIDATION_CASES)v=updateValidationCase(v,id,{status:"PASS"});
+  assert.throws(()=>updateValidationCase(v,VALIDATION_CASES[0],{status:"PASS"}));
+  for(const id of VALIDATION_CASES)v=updateValidationCase(v,id,{status:"PASS",evidence:["TEST:"+id]});
   assert.equal(validationGate(v).status,"PASS");
 });
 

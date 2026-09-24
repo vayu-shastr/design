@@ -2,6 +2,8 @@ import "./style.css";
 import baseline from "../config/ek75-baseline.json";
 import governance from "../config/workbench-governance.json";
 import materials from "../config/materials.json";
+import cadAuthorityManifest from "../config/cad-authority.json";
+import {assessCadAuthority} from "./engines/cad-authority.js";
 import {createState,invalidateFrom,markSolved} from "./engines/state.js";
 import {derivedGeometry,k75SectionAt} from "./engines/geometry.js";
 import {
@@ -1088,28 +1090,33 @@ document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("clic
 function registerStepReference(fileName,r,{bundled=false}={}){
   stepLoaded=true;
   stepReferenceMeta={...r,fileName,size:r.size||null,bundled};
-  const looksLikeEk75=/((r.?539)|(5.?3.?9))/i.test(fileName)&&/(e.?k75|ek75)/i.test(fileName);
-  const looksLikeFrameset=/(frameset|frame.*fork|visual.*frame)/i.test(fileName);
-  const sizeMatches=!r.size||r.size===size;
-  if(isBaselineVariant()&&looksLikeEk75&&looksLikeFrameset&&sizeMatches){
+  const assessment=assessCadAuthority({
+    manifest:cadAuthorityManifest,
+    size,
+    fileName,
+    componentClasses:r.componentClasses||[],
+    liveBaseline:isBaselineVariant()
+  });
+  if(assessment.canBePrimary){
     viewer.setReferenceMode("PRIMARY");
     markSolved(state,"cad",{
       file:fileName,
-      size:r.size,
+      size:r.size||size,
       meshCount:r.meshCount,
       componentClasses:r.componentClasses,
       axisConvention:r.axisConvention,
       alignment:r.alignment,
+      cadAuthority:assessment,
       at:new Date().toISOString()
     });
   }else{
     viewer.setReferenceMode("GHOST");
-    const reason=!looksLikeEk75||!looksLikeFrameset
-      ?"STEP filename is not identified as the E-K75 frame/fork/seatpost frameset"
-      :!sizeMatches
-        ?`STEP size ${r.size} does not match selected size ${size}`
-        :"STEP loaded while live controls differ from the E-K75 baseline";
-    state.cad={...state.cad,status:"STALE",evidence:{reason,file:fileName,size:r.size}};
+    state.cad={...state.cad,status:"STALE",evidence:{
+      reason:assessment.status,
+      file:fileName,
+      size:r.size||size,
+      cadAuthority:assessment
+    }};
   }
   updateVisualPreview();
   viewer.setView("SIDE");
@@ -1334,7 +1341,14 @@ engineeringSuite=initEngineeringSuite({
   getInputs:inputs,
   getState:()=>state,
   getRevision:()=>authorityRevision,
-  getConfigurationId:()=>baseline.configuration_id
+  getConfigurationId:()=>baseline.configuration_id,
+  onValidatedFeaResult:(payload,label)=>{
+    markSolved(state,"fea",{source:label||"validated FEA result",at:new Date().toISOString()});
+    if(payload?.field&&payload?.source&&Array.isArray(payload?.meshes)){
+      try{applyResultPayload(payload,label||"validated FEA result",{store:true});}catch{}
+    }
+    render();
+  }
 });
 setupDashboardShell();
 seedControls();

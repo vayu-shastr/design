@@ -165,3 +165,37 @@ Important boundaries:
 - VYNDI OS evidence sync is append-only and cannot auto-release Engineering authority.
 
 See [Engineering governance](docs/ENGINEERING_GOVERNANCE.md) and [Simcenter bridge contract](docs/SIMCENTER_BRIDGE_CONTRACT.md).
+
+
+## 15-workstream software closure
+
+The software workflow for the 15 requested engineering workstreams is now implemented end-to-end. This means the workbench can create, import, validate, persist, compare, gate and export the relevant engineering records. It does **not** mean the external engineering evidence has been fabricated or that the product is released.
+
+Software-closed workstreams:
+
+1. parametric component assembly;
+2. interference screening;
+3. toe-overlap sweep;
+4. Ply Book / laminate workflow;
+5. CAD ↔ ply ↔ FEA traceability;
+6. Simcenter/NX case preparation, run bridge and result ingestion;
+7. CFD case and result ingestion;
+8. manufacturing-stage control;
+9. QC/NDT records;
+10. physical-validation matrix;
+11. frame mass roll-up;
+12. BOM mass control;
+13. revision snapshot/diff/ghost overlay;
+14. VYNDI OS evidence packet synchronization with verified receipt;
+15. release-readiness orchestration.
+
+Additional closure controls:
+
+- exact controlled STEP authority is enforced by size through `config/cad-authority.json`;
+- supplier material cards are qualified without inventing missing values;
+- workbench state is locally persisted and can be exported/imported as a governed workspace JSON;
+- manufacturing, QC/NDT and validation PASS states require evidence references;
+- the 15-workstream closure matrix explicitly separates **SOFTWARE CLOSED** from **ENGINEERING EVIDENCE OPEN**;
+- no solver, material, CAD, NDT or physical-test gate is auto-passed without supporting evidence.
+
+Open external evidence remains visible as an engineering gate. Current repository status therefore remains **DEVELOPMENT / NOT RELEASED**.
