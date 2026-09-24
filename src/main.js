@@ -722,6 +722,32 @@ function renderPreviewBadge(){
   }
 }
 
+function miniFrameSvg(preview,{wire=false}={}){
+  const tubes=preview?.tubes||[];
+  if(!tubes.length)return "";
+  const pts=tubes.flatMap(t=>[t.a,t.b]).filter(Boolean);
+  const minX=Math.min(...pts.map(p=>p.x)),maxX=Math.max(...pts.map(p=>p.x));
+  const minZ=Math.min(...pts.map(p=>p.z)),maxZ=Math.max(...pts.map(p=>p.z));
+  const spanX=Math.max(1,maxX-minX),spanZ=Math.max(1,maxZ-minZ);
+  const vbW=180,vbH=90,padX=14,padY=10;
+  const scale=Math.min((vbW-padX*2)/spanX,(vbH-padY*2)/spanZ);
+  const usedW=spanX*scale,usedH=spanZ*scale;
+  const ox=(vbW-usedW)/2-minX*scale;
+  const oy=(vbH-usedH)/2+maxZ*scale;
+  const project=p=>({x:ox+p.x*scale,y:oy-p.z*scale});
+  const stroke=wire?"#2587ad":"#35cfff";
+  const secondary=wire?"#1a607c":"#1c718f";
+  const lines=tubes.map(t=>{
+    const a=project(t.a),b=project(t.b);
+    const isFork=String(t.id).startsWith("FORK");
+    const sw=Math.max(1.8,Math.min(4.6,Number(t.r||8)*.18));
+    return `<line x1="${a.x.toFixed(2)}" y1="${a.y.toFixed(2)}" x2="${b.x.toFixed(2)}" y2="${b.y.toFixed(2)}" stroke="${isFork?secondary:stroke}" stroke-width="${sw.toFixed(2)}" stroke-linecap="round"/>`;
+  }).join("");
+  const bb=preview.nodes?.bb?project(preview.nodes.bb):null;
+  const bbNode=bb?`<circle cx="${bb.x.toFixed(2)}" cy="${bb.y.toFixed(2)}" r="3.1" fill="none" stroke="${stroke}" stroke-width="1.5"/>`:"";
+  return `<svg viewBox="0 0 ${vbW} ${vbH}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g fill="none">${lines}${bbNode}</g></svg>`;
+}
+
 function renderDashboardCompanion(){
   const i=inputs(),g=currentSize(),d=derivedGeometry(i);
   const key=document.getElementById("dashboardKeyDimensions");
@@ -779,6 +805,8 @@ function renderDashboardCompanion(){
 
   const tiles=[...document.querySelectorAll(".result-tile")];
   for(const tile of tiles){
+    const glyph=tile.querySelector(".mini-frame-glyph");
+    if(glyph)glyph.innerHTML=miniFrameSvg(latestPreview,{wire:glyph.classList.contains("wire")});
     const span=tile.querySelector("span"),small=tile.querySelector("small");
     if(!span||!small)continue;
     span.textContent="NO DATA";
