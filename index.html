@@ -53,19 +53,40 @@
 
   <main class="dashboard-shell">
     <aside id="controls" class="left-rail">
-      <section id="geometryPanel" class="panel compact-panel">
+      <section id="geometryPanel" class="panel compact-panel reference-geometry-panel">
         <div class="panel-head"><h3>Geometry Controls</h3><span class="panel-kicker">VEDM governed</span></div>
-        <label>Size <select id="size"></select></label>
+        <div class="control-caption">Size</div>
+        <div class="quick-choice" id="quickSize">
+          <button type="button" data-quick-size="XS">XS</button>
+          <button type="button" data-quick-size="S">S</button>
+          <button type="button" data-quick-size="M" class="active">M</button>
+          <button type="button" data-quick-size="L">L</button>
+          <button type="button" data-quick-size="XL">XL</button>
+        </div>
+        <label class="native-control">Size authority <select id="size"></select></label>
+
+        <div class="control-caption">Tyre Size (700c)</div>
+        <div class="quick-choice tyre-choice" id="quickTyre">
+          <button type="button" data-quick-tyre="28">28</button>
+          <button type="button" data-quick-tyre="30">30</button>
+          <button type="button" data-quick-tyre="32">32</button>
+          <button type="button" data-quick-tyre="35" class="active">35</button>
+          <button type="button" data-quick-tyre="38">38</button>
+          <button type="button" data-quick-tyre="40">40</button>
+        </div>
         <label>Tyre width <input id="tyreW" type="number" step=".5"></label>
         <label>Tyre height <input id="tyreH" type="number" step=".5"></label>
-        <label>Wheelbase <input id="wheelbase" type="number" step=".1"></label>
-        <label>Chainstay <input id="chainstay" type="number" step=".1"></label>
-        <label>Seat tube length <input id="seatTubeLength" type="number" min="250" step=".5"></label>
-        <label>Seatstay (derived) <input id="seatstay" type="number" step=".1" disabled></label>
-        <label>BB drop <input id="bbDrop" type="number" step=".1"></label>
-        <label>Crank <input id="crank" type="number" step=".5"></label>
-        <label>Fork offset <input id="offset" type="number" step=".1"></label>
-        <label>Head angle <input id="headAngle" type="number" min="60" max="80" step=".1"></label>
+
+        <div class="geometry-parameter-grid">
+          <label>Wheelbase <input id="wheelbase" type="number" step=".1"></label>
+          <label>Chainstay <input id="chainstay" type="number" step=".1"></label>
+          <label>Seat tube <input id="seatTubeLength" type="number" min="250" step=".5"></label>
+          <label>Seatstay <input id="seatstay" type="number" step=".1" disabled></label>
+          <label>BB drop <input id="bbDrop" type="number" step=".1"></label>
+          <label>Crank <input id="crank" type="number" step=".5"></label>
+          <label>Fork rake <input id="offset" type="number" step=".1"></label>
+          <label>Head angle <input id="headAngle" type="number" min="60" max="80" step=".1"></label>
+        </div>
       </section>
 
       <section id="datumPanel" class="panel compact-panel">
@@ -190,26 +211,31 @@
         <div id="viewport"></div>
       </div>
 
-      <div id="metrics" class="metric-strip"></div>
+      <div id="metrics" class="metric-strip reference-metrics"></div>
 
-      <div class="lower-diagnostics">
-        <section id="clearanceCard" class="diagnostic-card">
+      <div class="lower-diagnostics reference-diagnostics">
+        <section id="keyDimensionsCard" class="diagnostic-card key-dimensions-card">
+          <div class="diag-head">Key Dimensions (Current)</div>
+          <div id="dashboardKeyDimensions" class="dimension-table"></div>
+        </section>
+        <section id="clearanceCard" class="diagnostic-card clearance-visual-card">
           <div class="diag-head">Clearance Envelope</div>
+          <div class="clearance-visual">
+            <div class="clearance-wheel"></div>
+            <div class="clearance-fork"></div>
+            <div class="clearance-arcs"></div>
+          </div>
           <div class="diag-value unsolved">UNSOLVED</div>
-          <div class="diag-caption">Exact tyre / DT / crown clearance requires matching CAD or clearance result.</div>
+          <div class="diag-caption">Assembly screening is live; exact release clearance requires controlled CAD.</div>
           <div class="gate-line"><span>Minimum gate</span><b>7 mm</b></div>
           <div class="gate-line"><span>Preferred</span><b>10–12 mm</b></div>
         </section>
-        <section id="sectionCard" class="diagnostic-card">
+        <section id="sectionCard" class="diagnostic-card section-visual-card">
           <div class="diag-head">Tube Cross-Section</div>
-          <div id="dashboardSectionSummary" class="mono diag-mono">Live section properties are shown in the engineering panel.</div>
-        </section>
-        <section id="consequenceCard" class="diagnostic-card consequence-summary">
-          <div class="diag-head">Design Change → Consequence</div>
-          <div class="consequence-chain">
-            <span>Geometry</span><i>→</i><span>CAD</span><i>→</i><span>Clearance</span><i>→</i><span>Mesh</span><i>→</i><span>FEA</span><i>→</i><span>Ply Stress</span><i>→</i><span>Failure</span><i>→</i><span>Laminate</span><i>→</i><span>Manufacturing</span><i>→</i><span>Validation</span>
+          <div class="section-card-grid">
+            <canvas id="dashboardSectionCanvas" width="180" height="180"></canvas>
+            <div id="dashboardSectionSummary" class="mono diag-mono">Live section properties are shown in the engineering panel.</div>
           </div>
-          <div class="diag-caption">Any geometry change invalidates downstream evidence until regenerated and re-solved.</div>
         </section>
       </div>
 
@@ -258,6 +284,7 @@
         <details open>
           <summary>1–3 · Assembly / Interference / Toe overlap</summary>
           <label class="check-label"><span>Show component assembly</span><input id="suiteAssemblyVisible" type="checkbox" checked></label>
+          <label class="check-label"><span>Show service envelopes</span><input id="suiteServiceVisible" type="checkbox"></label>
           <div class="suite-form-grid">
             <label>BB shell width <input id="suiteBbWidth" type="number" value="85.5" step=".1"></label>
             <label>Seatpost Ø <input id="suiteSeatpostDia" type="number" value="27.2" step=".1"></label>
@@ -380,12 +407,32 @@
 
       <section id="structurePanel" class="panel result-overview" data-analysis-view="structure">
         <div class="panel-head"><h3>Analysis Result Matrix</h3><span class="panel-kicker">solver governed</span></div>
-        <div class="result-matrix">
-          <div class="result-tile"><b>σ₁</b><span>NO DATA</span><small>Load solver result JSON</small></div>
-          <div class="result-tile"><b>σ₂</b><span>NO DATA</span><small>Load solver result JSON</small></div>
-          <div class="result-tile"><b>τ₁₂</b><span>NO DATA</span><small>Load solver result JSON</small></div>
-          <div class="result-tile"><b>Tsai-Wu</b><span>NO DATA</span><small>Failure field not loaded</small></div>
+        <div class="loadcase-row">
+          <label>Load Case
+            <select id="dashboardLoadCase">
+              <option>LC01 · Vertical</option>
+              <option>LC02 · Cornering</option>
+              <option selected>LC03 · Braking (Front)</option>
+              <option>LC04 · Torsion</option>
+              <option>LC05 · Impact</option>
+            </select>
+          </label>
+          <button id="dashboardRunFea" type="button">Prepare FEA</button>
         </div>
+        <div class="result-matrix reference-result-matrix">
+          <div class="result-tile" data-result="sigma1"><b>σ₁ (MPa)</b><div class="mini-frame-glyph"></div><span>NO DATA</span><small>Solver-gated</small></div>
+          <div class="result-tile" data-result="sigma2"><b>σ₂ (MPa)</b><div class="mini-frame-glyph"></div><span>NO DATA</span><small>Solver-gated</small></div>
+          <div class="result-tile" data-result="tau12"><b>τ₁₂ (MPa)</b><div class="mini-frame-glyph"></div><span>NO DATA</span><small>Solver-gated</small></div>
+          <div class="result-tile" data-result="failure"><b>Tsai-Wu Failure Index</b><div class="mini-frame-glyph"></div><span>NO DATA</span><small>Material + solver gated</small></div>
+          <div class="result-tile" data-result="displacement"><b>Displacement (mm)</b><div class="mini-frame-glyph wire"></div><span>NO DATA</span><small>Solver-gated</small></div>
+          <div class="result-tile" data-result="stiffness"><b>Stiffness (Relative)</b><div class="mini-frame-glyph"></div><span>NO DATA</span><small>Derived after validated solve</small></div>
+        </div>
+      </section>
+
+      <section id="plyRequirementPanel" class="panel ply-requirement-panel" data-analysis-view="structure laminate">
+        <div class="panel-head"><h3>Tube-wise Ply Requirement</h3><span class="panel-kicker">current analysis</span></div>
+        <div class="ply-grid ply-grid-head"><span>Region</span><span>Base Ply</span><span>Analysis</span><span>Status</span></div>
+        <div id="plyRequirementRows" class="ply-table"></div>
       </section>
 
       <section id="selectionPanel" class="panel" data-analysis-view="structure clearance">
