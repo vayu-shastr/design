@@ -74,6 +74,7 @@ export class StepViewer{
     this.meshes=[];
     this.previewMeshes=[];
     this.assemblyMeshes=[];
+    this.revisionGhostMeshes=[];
     this.loftMeshes=[];
     this.frameSurfaceMeshes=[];
     this.frameSurfaceMap=new Map();
@@ -88,11 +89,12 @@ export class StepViewer{
     this.referenceRoot=new THREE.Group();
     this.previewRoot=new THREE.Group();
     this.assemblyRoot=new THREE.Group();
+    this.revisionGhostRoot=new THREE.Group();
     this.loftRoot=new THREE.Group();
     this.frameSurfaceRoot=new THREE.Group();
     this.scene=new THREE.Scene();
     this.scene.background=new THREE.Color(0x0b1118);
-    this.scene.add(this.referenceRoot,this.previewRoot,this.assemblyRoot,this.loftRoot,this.frameSurfaceRoot);
+    this.scene.add(this.referenceRoot,this.previewRoot,this.assemblyRoot,this.revisionGhostRoot,this.loftRoot,this.frameSurfaceRoot);
 
     this.camera=new THREE.PerspectiveCamera(38,1,0.1,100000);
     this.camera.up.set(0,0,1);
@@ -206,6 +208,25 @@ export class StepViewer{
       if(item.shape!=="segment")mesh.position.set(item.center.x,item.center.y,item.center.z);
       mesh.userData={name:item.id,kind:"PARAMETRIC_ASSEMBLY",componentKind:item.kind,meta:item.meta||{}};
       this.assemblyRoot.add(mesh);this.assemblyMeshes.push(mesh);
+    }
+  }
+
+  clearRevisionGhost(){
+    for(const m of this.revisionGhostMeshes){
+      this.revisionGhostRoot.remove(m);
+      m.geometry?.dispose?.();m.material?.dispose?.();
+    }
+    this.revisionGhostMeshes=[];
+  }
+
+  updateRevisionGhost(preview,{visible=true,opacity=.34}={}){
+    this.clearRevisionGhost();
+    if(!visible||!preview?.tubes?.length)return;
+    const mat=new THREE.MeshStandardMaterial({color:0xf05ad7,metalness:.02,roughness:.55,transparent:true,opacity,depthWrite:false});
+    for(const t of preview.tubes){
+      const m=cylinderBetween(t.a,t.b,Math.max(3,Number(t.r||6)*.8),mat);
+      m.userData={name:"REV_GHOST_"+t.id,kind:"REVISION_GHOST"};
+      this.revisionGhostRoot.add(m);this.revisionGhostMeshes.push(m);
     }
   }
 
@@ -557,7 +578,7 @@ export class StepViewer{
     this.mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
     this.mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
     this.raycaster.setFromCamera(this.mouse,this.camera);
-    const hits=this.raycaster.intersectObjects([...this.frameSurfaceMeshes,...this.loftMeshes,...this.assemblyMeshes,...this.previewMeshes,...this.meshes],false);
+    const hits=this.raycaster.intersectObjects([...this.frameSurfaceMeshes,...this.loftMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.previewMeshes,...this.meshes],false);
     if(!hits.length)return;
     this.select(hits[0].object);
   }
@@ -579,7 +600,7 @@ export class StepViewer{
   }
 
   sceneBox(){
-    const objects=[...this.meshes,...this.previewMeshes,...this.assemblyMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
+    const objects=[...this.meshes,...this.previewMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
     return objects.length?finiteBox(objects):new THREE.Box3(new THREE.Vector3(-500,-100,0),new THREE.Vector3(500,100,700));
   }
 
