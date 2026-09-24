@@ -282,7 +282,7 @@
           <div class="suite-form-grid">
             <label>Ply ID <input id="suitePlyId" value="PLY-001"></label>
             <label>Patch ID <input id="suitePatchId" value="DTHT-P01"></label>
-            <label>Material ID <input id="suiteMaterialId" value="MATERIAL-01"></label>
+            <label>Material ID <input id="suiteMaterialId" list="suiteMaterialOptions" value="TC750_T700S12K_TWILL_120"></label><datalist id="suiteMaterialOptions"></datalist>
             <label>Orientation <select id="suitePlyOrientation"><option value="0">0°</option><option value="45">+45°</option><option value="-45">-45°</option><option value="90">90°</option></select></label>
             <label>Ply thickness <input id="suitePlyThickness" type="number" value=".224" step=".001"></label>
             <label>Quantity <input id="suitePlyQty" type="number" value="1" min="1"></label>
@@ -295,6 +295,18 @@
             <label>Density g/cm³ <input id="suiteMaterialDensity" type="number" value="0" step=".01"></label>
           </div>
           <div class="studio-actions"><button id="suiteAddPly">Add controlled ply</button><button id="suiteExportPly">Export Ply CSV</button></div>
+          <label class="file suite-file">Load supplier material JSON<input id="suiteMaterialFile" type="file" accept=".json"></label>
+          <div class="panel-subtitle">CLT / ABD load vector</div>
+          <div class="suite-form-grid">
+            <label>Nx <input id="suiteNx" type="number" value="0" step="1"></label>
+            <label>Ny <input id="suiteNy" type="number" value="0" step="1"></label>
+            <label>Nxy <input id="suiteNxy" type="number" value="0" step="1"></label>
+            <label>Mx <input id="suiteMx" type="number" value="0" step="1"></label>
+            <label>My <input id="suiteMy" type="number" value="0" step="1"></label>
+            <label>Mxy <input id="suiteMxy" type="number" value="0" step="1"></label>
+          </div>
+          <button id="suiteAnalyseLaminate" class="wide-button">Run CLT / failure analysis</button>
+          <div id="suiteLaminateAnalysis" class="suite-box">No laminate solve has been run.</div>
           <div id="suitePlySummary" class="suite-box"></div>
           <div id="suitePlyRows" class="suite-table"></div>
           <div id="suiteTraceSummary" class="suite-box"></div>
