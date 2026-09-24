@@ -73,6 +73,7 @@ export class StepViewer{
     this.container=container;
     this.meshes=[];
     this.previewMeshes=[];
+    this.assemblyMeshes=[];
     this.loftMeshes=[];
     this.frameSurfaceMeshes=[];
     this.frameSurfaceMap=new Map();
@@ -86,11 +87,12 @@ export class StepViewer{
     this.pointerDown=null;
     this.referenceRoot=new THREE.Group();
     this.previewRoot=new THREE.Group();
+    this.assemblyRoot=new THREE.Group();
     this.loftRoot=new THREE.Group();
     this.frameSurfaceRoot=new THREE.Group();
     this.scene=new THREE.Scene();
     this.scene.background=new THREE.Color(0x0b1118);
-    this.scene.add(this.referenceRoot,this.previewRoot,this.loftRoot,this.frameSurfaceRoot);
+    this.scene.add(this.referenceRoot,this.previewRoot,this.assemblyRoot,this.loftRoot,this.frameSurfaceRoot);
 
     this.camera=new THREE.PerspectiveCamera(38,1,0.1,100000);
     this.camera.up.set(0,0,1);
@@ -161,6 +163,50 @@ export class StepViewer{
       m.material.dispose();
     }
     this.previewMeshes=[];
+  }
+
+  clearAssembly(){
+    for(const m of this.assemblyMeshes){
+      this.assemblyRoot.remove(m);
+      m.geometry?.dispose?.();
+      if(Array.isArray(m.material))m.material.forEach(x=>x.dispose?.());
+      else m.material?.dispose?.();
+    }
+    this.assemblyMeshes=[];
+  }
+
+  updateAssembly(assembly,{visible=true,opacity=.72}={}){
+    this.clearAssembly();
+    if(!visible||!assembly?.components?.length)return;
+    const baseMaterial=(kind)=>new THREE.MeshStandardMaterial({
+      color:kind==="service_envelope"?0xffb84d:kind==="drivetrain"?0x84d65a:kind==="brake"?0xe06363:kind==="interface"?0x79bce8:0xaab8c4,
+      metalness:.08,roughness:.44,transparent:true,
+      opacity:kind==="service_envelope"?.18:opacity,
+      depthWrite:kind!=="service_envelope"
+    });
+    for(const item of assembly.components){
+      const d=item.dimensions||{},mat=baseMaterial(item.kind);
+      let mesh=null;
+      if(item.shape==="torus"){
+        const g=new THREE.TorusGeometry(Number(d.majorRadiusMm||1),Number(d.tubeRadiusMm||1),12,64);
+        g.rotateX(Math.PI/2);mesh=new THREE.Mesh(g,mat);
+      }else if(item.shape==="disc"){
+        const g=new THREE.CylinderGeometry(Number(d.radiusMm||1),Number(d.radiusMm||1),Number(d.thicknessMm||2),32);
+        mesh=new THREE.Mesh(g,mat);
+      }else if(item.shape==="cylinder"){
+        const g=new THREE.CylinderGeometry(Number(d.radiusMm||1),Number(d.radiusMm||1),Number(d.lengthMm||1),24);
+        mesh=new THREE.Mesh(g,mat);
+        if(d.axis!=="Y")mesh.rotation.x=Math.PI/2;
+      }else if(item.shape==="segment"){
+        mesh=cylinderBetween(d.a||item.center,d.b||item.center,Number(d.radiusMm||4),mat);
+      }else{
+        const g=new THREE.BoxGeometry(Number(d.x||10),Number(d.y||10),Number(d.z||10));
+        mesh=new THREE.Mesh(g,mat);
+      }
+      if(item.shape!=="segment")mesh.position.set(item.center.x,item.center.y,item.center.z);
+      mesh.userData={name:item.id,kind:"PARAMETRIC_ASSEMBLY",componentKind:item.kind,meta:item.meta||{}};
+      this.assemblyRoot.add(mesh);this.assemblyMeshes.push(mesh);
+    }
   }
 
   clearFrameSurfaces(){
@@ -511,7 +557,7 @@ export class StepViewer{
     this.mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
     this.mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
     this.raycaster.setFromCamera(this.mouse,this.camera);
-    const hits=this.raycaster.intersectObjects([...this.frameSurfaceMeshes,...this.loftMeshes,...this.previewMeshes,...this.meshes],false);
+    const hits=this.raycaster.intersectObjects([...this.frameSurfaceMeshes,...this.loftMeshes,...this.assemblyMeshes,...this.previewMeshes,...this.meshes],false);
     if(!hits.length)return;
     this.select(hits[0].object);
   }
@@ -533,7 +579,7 @@ export class StepViewer{
   }
 
   sceneBox(){
-    const objects=[...this.meshes,...this.previewMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
+    const objects=[...this.meshes,...this.previewMeshes,...this.assemblyMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
     return objects.length?finiteBox(objects):new THREE.Box3(new THREE.Vector3(-500,-100,0),new THREE.Vector3(500,100,700));
   }
 
