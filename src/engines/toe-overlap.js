@@ -32,7 +32,7 @@ export function toeOverlapSweep({
   return {
     status:governing?.clearanceMm<0?"OVERLAP":governing?.clearanceMm<10?"LOW_MARGIN":"CLEAR",
     governing,
-    inputs:{shoeLengthMm,cleatFromHeelMm,shoeWidthMm,pedalLateralMm,crankLength,wheelRadius,tyreWidthMm},
+    inputs:{shoeLengthMm,cleatFromHeelMm,shoeWidthMm,pedalLateralMm,crankLength,wheelRadius,tyreWidthMm,frontAxle:{...frontAxle},bb:{...bb}},
     samples,
     method:"3D_STEERED_WHEEL_TORUS_ENVELOPE_CRANK_SWEEP",
     note:"Development screening model. Final toe-overlap release requires configured shoe/pedal/crank and controlled wheel/tyre geometry."
