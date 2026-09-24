@@ -110,7 +110,15 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       </div>
       <div class="suite-mini">Governing envelope: ${gov?gov.a+" ↔ "+gov.b+" · "+gov.gapMm.toFixed(2)+" mm":"—"}<br>
       Toe minimum: ${toe?.governing?toe.governing.clearanceMm.toFixed(1)+" mm @ crank "+toe.governing.crankDeg+"°, steer "+toe.governing.steeringDeg+"°":"—"}<br>
-      Method: conservative component envelopes + planar steering/crank sweep. Controlled supplier CAD remains release authority.</div>`;
+      Method: shape-aware component screening + 3D steering/crank sweep. Controlled supplier CAD remains release authority.</div>`;
+    const clearanceCard=document.querySelector("#clearanceCard .diag-value");
+    const clearanceCaption=document.querySelector("#clearanceCard .diag-caption");
+    if(clearanceCard){
+      const overall=interference?.status==="FAIL"||toe?.status==="OVERLAP"?"BLOCKED":interference?.status==="PASS"&&toe?.status==="CLEAR"?"SCREEN PASS":"CAD / INPUT REQUIRED";
+      clearanceCard.textContent=overall;
+      clearanceCard.classList.toggle("unsolved",overall!=="SCREEN PASS");
+    }
+    if(clearanceCaption)clearanceCaption.textContent=`Assembly screening: ${interference?.status||"UNSOLVED"} · toe: ${toe?.status||"UNSOLVED"}. Exact release still requires controlled CAD/configured components.`;
   }
 
   function renderPly(){
@@ -238,6 +246,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     if($("suiteValidationCase"))$("suiteValidationCase").innerHTML=VALIDATION_CASES.map(x=>`<option>${x}</option>`).join("");
     $("suiteSetValidation")?.addEventListener("click",()=>{validation=updateValidationCase(validation,text("suiteValidationCase"),{status:text("suiteValidationStatus")});render();});
 
+    ["suiteWastePct","suiteInsertMass","suitePaintMass","suiteAdhesiveMass","suiteHardwareMass"].forEach(id=>$(id)?.addEventListener("input",render));
     $("suiteBomSet")?.addEventListener("click",()=>{bom=upsertBomItem(bom,{id:text("suiteBomId"),description:text("suiteBomId"),qty:num("suiteBomQty",1),massG:num("suiteBomMass"),status:"USER_ENTERED"});render();});
 
     $("suiteExportSnapshot")?.addEventListener("click",()=>download(`VYNDI_${getRevision().replaceAll(" ","_")}_geometry_snapshot.json`,JSON.stringify(snapshot(),null,2)));
