@@ -74,7 +74,10 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       cleatFromHeelMm:num("suiteCleatHeel",165),shoeWidthMm:num("suiteShoeWidth",100)
     });
     lastGeometryFingerprint=geometryFingerprint();
-    viewer.updateAssembly(assembly,{visible:$("suiteAssemblyVisible")?.checked!==false});
+    viewer.updateAssembly(assembly,{
+      visible:$("suiteAssemblyVisible")?.checked!==false,
+      showServiceEnvelopes:$("suiteServiceVisible")?.checked===true
+    });
     viewer.updateToeOverlap(toe,{visible:true});
     render();
   }
@@ -191,7 +194,12 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   function wire(){
     if($("suiteMaterialOptions"))$("suiteMaterialOptions").innerHTML=Object.entries(materialCards).map(([id,card])=>`<option value="${id}">${card.label||id}</option>`).join("");
     ["suiteBbWidth","suiteSeatpostDia","suiteRimInternal","suiteRimDepth","suiteFrontRotor","suiteRearRotor","suiteFrontAxle","suiteRearAxle","suiteStemLength","suitePortDia","suiteMinGap","suiteShoeLength","suiteCleatHeel","suiteShoeWidth"].forEach(id=>$(id)?.addEventListener("input",refreshGeometry));
-    $("suiteAssemblyVisible")?.addEventListener("change",()=>viewer.updateAssembly(assembly,{visible:$("suiteAssemblyVisible").checked}));
+    const redrawAssembly=()=>viewer.updateAssembly(assembly,{
+      visible:$("suiteAssemblyVisible")?.checked!==false,
+      showServiceEnvelopes:$("suiteServiceVisible")?.checked===true
+    });
+    $("suiteAssemblyVisible")?.addEventListener("change",redrawAssembly);
+    $("suiteServiceVisible")?.addEventListener("change",redrawAssembly);
 
     $("suiteAddPly")?.addEventListener("click",()=>{
       try{
@@ -313,5 +321,5 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   }
 
   wire();refreshGeometry();
-  return {refreshGeometry,render,getState:()=>({assembly,interference,toe,plyBook,trace,manufacturing,qc,validation,bom,cfdResult,readiness:readiness(),lastGeometryFingerprint})};
+  return {refreshGeometry,render,getState:()=>({assembly,interference,toe,plyBook,laminateAnalysis,trace,manufacturing,qc,validation,bom,cfdResult,readiness:readiness(),lastGeometryFingerprint})};
 }
