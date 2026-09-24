@@ -45,13 +45,19 @@ export function buildParametricAssembly({preview,config={}}){
   const headAxis=along(n.headBottom,n.headTop,distance(n.headBottom,n.headTop)+C.cockpit.stemLengthMm*.25);
   const stemEnd=v(headAxis.x+C.cockpit.stemLengthMm,headAxis.y,headAxis.z);
   const dtMid=midpoint(n.bb,n.junction);
+  const fdPort=along(n.bb,n.seatTop,Math.min(130,distance(n.bb,n.seatTop)*.35));
+  const rdPort=along(n.bb,n.junction,Math.min(115,distance(n.bb,n.junction)*.28));
   const components=[
     component("WHEEL_REAR","wheel","torus",n.rear,{majorRadiusMm:wheelRadius-C.wheels.tyreHeightMm/2,tubeRadiusMm:C.wheels.tyreHeightMm/2,widthMm:C.wheels.tyreWidthMm},{rimInternalMm:C.wheels.rimInternalMm,rimDepthMm:C.wheels.rimDepthMm}),
     component("WHEEL_FRONT","wheel","torus",n.front,{majorRadiusMm:wheelRadius-C.wheels.tyreHeightMm/2,tubeRadiusMm:C.wheels.tyreHeightMm/2,widthMm:C.wheels.tyreWidthMm},{rimInternalMm:C.wheels.rimInternalMm,rimDepthMm:C.wheels.rimDepthMm}),
+    component("RIM_REAR","rim","torus",n.rear,{majorRadiusMm:622/2+8,tubeRadiusMm:3,widthMm:Math.max(5,C.wheels.rimInternalMm+5)},{depthMm:C.wheels.rimDepthMm,internalMm:C.wheels.rimInternalMm}),
+    component("RIM_FRONT","rim","torus",n.front,{majorRadiusMm:622/2+8,tubeRadiusMm:3,widthMm:Math.max(5,C.wheels.rimInternalMm+5)},{depthMm:C.wheels.rimDepthMm,internalMm:C.wheels.rimInternalMm}),
     component("AXLE_REAR","axle","cylinder",n.rear,{radiusMm:C.axles.rear.diameterMm/2,lengthMm:C.axles.rear.widthMm,axis:"Y"}),
     component("AXLE_FRONT","axle","cylinder",n.front,{radiusMm:C.axles.front.diameterMm/2,lengthMm:C.axles.front.widthMm,axis:"Y"}),
     component("ROTOR_REAR","brake","disc",v(n.rear.x,C.axles.rear.widthMm/2-8,n.rear.z),{radiusMm:C.brakes.rearRotorMm/2,thicknessMm:1.8,axis:"Y"},{standard:C.brakes.standard}),
     component("ROTOR_FRONT","brake","disc",v(n.front.x,C.axles.front.widthMm/2-8,n.front.z),{radiusMm:C.brakes.frontRotorMm/2,thicknessMm:1.8,axis:"Y"},{standard:C.brakes.standard}),
+    component("CALIPER_REAR","brake","box",v(n.rear.x+35,C.axles.rear.widthMm/2-12,n.rear.z+55),{x:54,y:28,z:72},{standard:C.brakes.standard,releaseAuthority:"CONFIGURED_CALIPER_CAD_REQUIRED"}),
+    component("CALIPER_FRONT","brake","box",v(n.front.x-35,C.axles.front.widthMm/2-12,n.front.z+55),{x:54,y:28,z:72},{standard:C.brakes.standard,releaseAuthority:"CONFIGURED_CALIPER_CAD_REQUIRED"}),
     component("BB_SHELL","interface","cylinder",n.bb,{radiusMm:25,lengthMm:C.bb.shellWidthMm,axis:"Y"},{standard:C.bb.standard,faceAllowanceMm:C.bb.faceAllowanceMm}),
     component("HEADSET_UPPER","interface","cylinder",n.headTop,{radiusMm:20.5,lengthMm:8,axis:"HEAD"},{standard:C.headset.upper,contactAngle:C.headset.contactAngle}),
     component("HEADSET_LOWER","interface","cylinder",n.headBottom,{radiusMm:26,lengthMm:8,axis:"HEAD"},{standard:C.headset.lower,contactAngle:C.headset.contactAngle}),
@@ -62,6 +68,10 @@ export function buildParametricAssembly({preview,config={}}){
     component("CRANK","drivetrain","segment",midpoint(n.bb,n.crankEnd),{radiusMm:6,a:n.bb,b:n.crankEnd}),
     component("UDH","drivetrain","box",v(n.rear.x,-C.axles.rear.widthMm/2+5,n.rear.z),{x:18,y:8,z:34},{standard:"UDH"}),
     component("DI2_BATTERY","routing","cylinder",dtMid,{radiusMm:10,lengthMm:120,axis:"DT"},{serviceEnvelopeMm:20}),
+    component("DI2_FD_PORT","routing","cylinder",fdPort,{radiusMm:C.routing.penetrationDiameterMm/2,lengthMm:10,axis:"Y"},{penetrationDiameterMm:C.routing.penetrationDiameterMm,reinforcementRequired:true}),
+    component("DI2_RD_PORT","routing","cylinder",rdPort,{radiusMm:C.routing.penetrationDiameterMm/2,lengthMm:10,axis:"Y"},{penetrationDiameterMm:C.routing.penetrationDiameterMm,reinforcementRequired:true}),
+    component("FD_PORT_REINFORCEMENT","laminate_reinforcement","cylinder",fdPort,{radiusMm:C.routing.penetrationDiameterMm/2+8,lengthMm:18,axis:"Y"},{localPlyPatchRequired:true}),
+    component("RD_PORT_REINFORCEMENT","laminate_reinforcement","cylinder",rdPort,{radiusMm:C.routing.penetrationDiameterMm/2+8,lengthMm:18,axis:"Y"},{localPlyPatchRequired:true}),
     component("FD_SERVICE","service_envelope","box",v(n.bb.x+45,-38,n.bb.z+120),{x:80,y:55,z:140},{purpose:"FD installation/extraction"}),
     component("RD_SERVICE","service_envelope","box",v(n.rear.x+20,-80,n.rear.z-10),{x:120,y:80,z:180},{purpose:"RD/UDH installation/extraction"})
   ];
