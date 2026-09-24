@@ -75,6 +75,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     });
     lastGeometryFingerprint=geometryFingerprint();
     viewer.updateAssembly(assembly,{visible:$("suiteAssemblyVisible")?.checked!==false});
+    viewer.updateToeOverlap(toe,{visible:true});
     render();
   }
 
