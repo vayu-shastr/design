@@ -87,14 +87,14 @@ export function scanAssemblyInterferences(assembly,{minimumGapMm=2,ignorePairs=[
     const service=a.kind==="service_envelope"||b.kind==="service_envelope";
     const approximateFrame=a.kind==="frame_envelope"||b.kind==="frame_envelope";
     const status=gap<0
-      ?(service?"SERVICE_BLOCKED":approximateFrame?"CAD_REQUIRED":"INTERFERENCE")
-      :gap<minimumGapMm?(approximateFrame?"CAD_REQUIRED":"MARGIN_LOW"):"CLEAR";
+      ?(service?(approximateFrame?"SERVICE_CAD_REQUIRED":"SERVICE_BLOCKED"):approximateFrame?"CAD_REQUIRED":"INTERFERENCE")
+      :gap<minimumGapMm?(approximateFrame?(service?"SERVICE_CAD_REQUIRED":"CAD_REQUIRED"):"MARGIN_LOW"):"CLEAR";
     rows.push({a:a.id,b:b.id,gapMm:gap,status,method:(a.shape==="torus"||b.shape==="torus"||a.shape==="disc"||b.shape==="disc")?"SHAPE_AWARE_ENVELOPE":"CONSERVATIVE_AABB_ENVELOPE"});
   }
   rows.sort((x,y)=>x.gapMm-y.gapMm);
   const hard=rows.filter(x=>x.status==="INTERFERENCE");
   const service=rows.filter(x=>x.status==="SERVICE_BLOCKED");
-  const cadRequired=rows.filter(x=>x.status==="CAD_REQUIRED");
+  const cadRequired=rows.filter(x=>x.status==="CAD_REQUIRED"||x.status==="SERVICE_CAD_REQUIRED");
   return {
     status:hard.length?"FAIL":service.length?"PARTIAL_SERVICE":cadRequired.length?"PARTIAL_CAD":rows.some(x=>x.status==="MARGIN_LOW")?"PARTIAL":"PASS",
     minimumGapMm,
