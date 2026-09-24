@@ -75,6 +75,7 @@ export class StepViewer{
     this.previewMeshes=[];
     this.assemblyMeshes=[];
     this.revisionGhostMeshes=[];
+    this.toeMeshes=[];
     this.loftMeshes=[];
     this.frameSurfaceMeshes=[];
     this.frameSurfaceMap=new Map();
@@ -90,11 +91,12 @@ export class StepViewer{
     this.previewRoot=new THREE.Group();
     this.assemblyRoot=new THREE.Group();
     this.revisionGhostRoot=new THREE.Group();
+    this.toeRoot=new THREE.Group();
     this.loftRoot=new THREE.Group();
     this.frameSurfaceRoot=new THREE.Group();
     this.scene=new THREE.Scene();
     this.scene.background=new THREE.Color(0x0b1118);
-    this.scene.add(this.referenceRoot,this.previewRoot,this.assemblyRoot,this.revisionGhostRoot,this.loftRoot,this.frameSurfaceRoot);
+    this.scene.add(this.referenceRoot,this.previewRoot,this.assemblyRoot,this.revisionGhostRoot,this.toeRoot,this.loftRoot,this.frameSurfaceRoot);
 
     this.camera=new THREE.PerspectiveCamera(38,1,0.1,100000);
     this.camera.up.set(0,0,1);
@@ -228,6 +230,34 @@ export class StepViewer{
       m.userData={name:"REV_GHOST_"+t.id,kind:"REVISION_GHOST"};
       this.revisionGhostRoot.add(m);this.revisionGhostMeshes.push(m);
     }
+  }
+
+  clearToeOverlap(){
+    for(const m of this.toeMeshes){
+      this.toeRoot.remove(m);
+      m.geometry?.dispose?.();m.material?.dispose?.();
+    }
+    this.toeMeshes=[];
+  }
+
+  updateToeOverlap(result,{visible=true}={}){
+    this.clearToeOverlap();
+    if(!visible||!result?.governing?.toe||!result?.inputs?.frontAxle)return;
+    const toe=result.governing.toe,ax=result.inputs.frontAxle;
+    const bad=result.status==="OVERLAP";
+    const mat=new THREE.MeshStandardMaterial({
+      color:bad?0xff4e62:0xffc857,emissive:bad?0x441018:0x382a08,
+      metalness:.02,roughness:.38,transparent:true,opacity:.95
+    });
+    const sphere=new THREE.Mesh(new THREE.SphereGeometry(12,20,12),mat);
+    sphere.position.set(toe.x,toe.y,toe.z);
+    sphere.userData={name:"TOE_OVERLAP_GOVERNING_POINT",kind:"TOE_OVERLAP",status:result.status,clearanceMm:result.governing.clearanceMm};
+    this.toeRoot.add(sphere);this.toeMeshes.push(sphere);
+    const lineMat=new THREE.LineBasicMaterial({color:bad?0xff7080:0xffd770,transparent:true,opacity:.9});
+    const lineGeom=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(ax.x,ax.y,ax.z),new THREE.Vector3(toe.x,toe.y,toe.z)]);
+    const line=new THREE.Line(lineGeom,lineMat);
+    line.userData={name:"TOE_OVERLAP_GOVERNING_VECTOR",kind:"TOE_OVERLAP"};
+    this.toeRoot.add(line);this.toeMeshes.push(line);
   }
 
   clearFrameSurfaces(){
@@ -578,7 +608,7 @@ export class StepViewer{
     this.mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
     this.mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
     this.raycaster.setFromCamera(this.mouse,this.camera);
-    const hits=this.raycaster.intersectObjects([...this.frameSurfaceMeshes,...this.loftMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.previewMeshes,...this.meshes],false);
+    const hits=this.raycaster.intersectObjects([...this.frameSurfaceMeshes,...this.loftMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.toeMeshes,...this.previewMeshes,...this.meshes],false);
     if(!hits.length)return;
     this.select(hits[0].object);
   }
@@ -600,7 +630,7 @@ export class StepViewer{
   }
 
   sceneBox(){
-    const objects=[...this.meshes,...this.previewMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
+    const objects=[...this.meshes,...this.previewMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.toeMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
     return objects.length?finiteBox(objects):new THREE.Box3(new THREE.Vector3(-500,-100,0),new THREE.Vector3(500,100,700));
   }
 
