@@ -337,8 +337,14 @@
             <label>Patch area mm² <input id="suitePatchArea" type="number" value="0" step="10"></label>
             <label>Density g/cm³ <input id="suiteMaterialDensity" type="number" value="0" step=".01"></label>
           </div>
-          <div class="studio-actions"><button id="suiteAddPly">Add controlled ply</button><button id="suiteExportPly">Export Ply CSV</button></div>
+          <div class="studio-actions">
+            <button id="suiteAddPly">Add / update controlled ply</button>
+            <button id="suiteExportPly">Export Ply CSV</button>
+            <button id="suiteExportPlyJson">Export Ply JSON</button>
+          </div>
+          <label class="file suite-file">Import Ply Book JSON<input id="suitePlyFile" type="file" accept=".json"></label>
           <label class="file suite-file">Load supplier material JSON<input id="suiteMaterialFile" type="file" accept=".json"></label>
+          <div id="suiteMaterialQualification" class="suite-box"></div>
           <div class="panel-subtitle">CLT / ABD load vector</div>
           <div class="suite-form-grid">
             <label>Nx <input id="suiteNx" type="number" value="0" step="1"></label>
@@ -359,7 +365,15 @@
           <summary>6–7 · Simcenter / CFD</summary>
           <label>Simcenter bridge <input id="suiteSimUrl" value="http://127.0.0.1:8794"></label>
           <label>Bridge token <input id="suiteSimToken" type="password" autocomplete="off"></label>
-          <div class="studio-actions"><button id="suiteSimHealth">Bridge health</button><button id="suiteSimPrepare">Prepare FEA case</button><button id="suiteSimRun">Run prepared case</button><button id="suiteExportFeaCase">Export FEA case</button><button id="suiteExportCfdCase">Export CFD case</button></div>
+          <div class="studio-actions">
+            <button id="suiteSimHealth">Bridge health</button>
+            <button id="suiteSimPrepare">Prepare FEA case</button>
+            <button id="suiteSimRun">Run prepared case</button>
+            <button id="suiteSimFetch">Fetch FEA result</button>
+            <button id="suiteExportFeaCase">Export FEA case</button>
+            <button id="suiteExportCfdCase">Export CFD case</button>
+          </div>
+          <label class="file suite-file">Load FEA result JSON<input id="suiteFeaFile" type="file" accept=".json"></label>
           <label class="file suite-file">Load CFD result JSON<input id="suiteCfdFile" type="file" accept=".json"></label>
           <pre id="suiteSimOut" class="suite-pre"></pre>
           <div id="suiteCfdOut" class="suite-box">CFD solver result not loaded.</div>
@@ -413,11 +427,30 @@
 
         <details>
           <summary>14–15 · VYNDI OS evidence sync / Release readiness</summary>
-          <label>VYNDI OS endpoint <input id="suiteVyndiUrl" placeholder="Configured evidence API URL"></label>
+          <div class="panel-subtitle">Governed evidence registry</div>
+          <div class="suite-form-grid">
+            <label>Evidence domain <select id="suiteEvidenceDomain"></select></label>
+            <label>Evidence ID <input id="suiteEvidenceId" value="EVID-001"></label>
+            <label>Reference <input id="suiteEvidenceRef" placeholder="file / report / controlled record"></label>
+            <label>Status <select id="suiteEvidenceStatus"><option>ATTACHED</option><option>VERIFIED</option><option>PASS</option><option>ACCEPTED</option></select></label>
+          </div>
+          <button id="suiteAddEvidence" class="wide-button">Attach evidence reference</button>
+          <div id="suiteEvidenceRegistry" class="suite-box"></div>
+
+          <div class="panel-subtitle">Workspace / closure pack</div>
+          <div class="studio-actions">
+            <button id="suiteExportWorkspace">Export workspace</button>
+            <button id="suiteExportEvidence">Export evidence packet</button>
+          </div>
+          <label class="file suite-file">Import workspace JSON<input id="suiteWorkspaceFile" type="file" accept=".json"></label>
+
+          <label>VYNDI OS endpoint <input id="suiteVyndiUrl" placeholder="Configured VYNDI OS base URL"></label>
           <label>Evidence token <input id="suiteVyndiToken" type="password" autocomplete="off"></label>
-          <div class="studio-actions"><button id="suiteExportEvidence">Export evidence packet</button><button id="suitePushEvidence">Push to VYNDI OS</button></div>
+          <div class="studio-actions"><button id="suitePushEvidence">Push to VYNDI OS</button></div>
           <pre id="suiteEvidenceOut" class="suite-pre"></pre>
           <div id="suiteReadiness" class="suite-box"></div>
+          <div class="panel-subtitle">15-workstream closure matrix</div>
+          <div id="suiteClosureMatrix" class="suite-table"></div>
         </details>
       </section>
 
