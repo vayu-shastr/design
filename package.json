@@ -9,7 +9,7 @@
     "test": "node --test tests/*.test.mjs",
     "verify:step": "node scripts/verify-step.mjs",
     "verify:result": "node scripts/verify-result.mjs",
-    "validate": "node --check scripts/close-ek75-cad.mjs && npm test && npm run build",
+    "validate": "node --check scripts/close-ek75-cad.mjs && node --check scripts/simcenter-bridge.mjs && npm test && npm run build",
     "close:cad": "node scripts/close-ek75-cad.mjs",
     "bridge:simcenter": "node scripts/simcenter-bridge.mjs"
   },
