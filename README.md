@@ -1,6 +1,6 @@
-# VELOXIS Engineering Workbench
+# VYNDI · VAEA Engineering Workbench
 
-Private engineering workbench for **VELOXIS Rev 5.4 FK75**, derived from the controlling **Rev 5.3.9 Candidate E-K75** frame geometry.
+Private engineering workbench of **Vāyú Shastr Pvt Ltd** for the VYNDI carbon bicycle programme. The active frame geometry is **Rev 5.3.9 E-K75** and **Rev 5.4 FK75** is the preferred fork/front-end development freeze.
 
 - Active workbench development baseline: **Rev 5.4 FK75 — preferred VAEA fork/front-end development freeze**
 - Controlling frame-geometry authority: **Rev 5.3.9 E-K75**
@@ -8,6 +8,7 @@ Private engineering workbench for **VELOXIS Rev 5.4 FK75**, derived from the con
 - FK75 crown development basis: λ0.75; 42 × 24 mm retained section; 2.203 mm working crown laminate; native solver/physical gates remain open.
 - Status: **DEVELOPMENT / NOT RELEASED**
 - VEDM remains the controlled source repository; this workbench records source provenance and never silently rewrites VEDM authority.
+- Legacy `VELOXIS_*` controlled filenames are retained where changing them would break engineering traceability; product/UI identity is Vāyú Shastr / VYNDI.
 - VYNDI OS patterns may be reused for snapshots, audit lineage, evidence and gates, but VYNDI is not engineering design authority.
 
 Development work is performed on a branch and merged only after test/evidence review.

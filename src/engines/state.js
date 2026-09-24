@@ -1,4 +1,4 @@
-const ORDER=["geometry","cad","clearance","mesh","fea","plyStress","failure","laminate"];
+const ORDER=["geometry","cad","clearance","mesh","fea","plyStress","failure","laminate","manufacturing","validation"];
 export function createState(){
   return Object.fromEntries(ORDER.map((k,i)=>[k,{status:i===0?"LIVE":"UNSOLVED",revision:0,evidence:null}]));
 }

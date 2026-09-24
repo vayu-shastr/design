@@ -293,3 +293,51 @@ summary{cursor:pointer;font-size:9px;color:#83a9c0;text-transform:uppercase;lett
   letter-spacing:.02em;
 }
 input:disabled{opacity:.78;color:#8ca5b4;cursor:not-allowed}
+
+
+/* Vāyú / VYNDI governed workbench identity and control layers */
+.vayu-logo{width:44px;height:44px;flex:0 0 auto;object-fit:contain;filter:drop-shadow(0 0 10px rgba(88,211,255,.16))}
+.vayu-wordmark{font-size:11px;font-weight:800;letter-spacing:.16em;color:#e9f6ff}
+.authority-selector{display:grid;grid-template-columns:auto minmax(180px,260px);align-items:center;gap:8px;min-width:0}
+.authority-selector>span{font-size:8px;letter-spacing:.13em;color:#7892a4;white-space:nowrap}
+.authority-selector select{min-width:0;padding:5px 7px;font-size:9px;color:#d9edf8}
+.header-right{align-items:flex-start;flex-direction:column;justify-content:center}
+#stateStrip{max-width:100%;flex-wrap:wrap;max-height:28px}
+
+.authority-context-panel{border-color:#2f6480}
+.governance-readout{display:grid;gap:6px}
+.governance-line{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #203847;font-size:9px}
+.governance-line span{color:#7897aa}
+.governance-line b{max-width:62%;text-align:right;color:#d9edf8;font-size:9px;text-transform:uppercase;letter-spacing:.03em}
+.governance-readout p{margin:2px 0;color:#8ca8ba;font-size:9px;line-height:1.45}
+.governance-caution{padding:7px;border-left:2px solid #d2a63a;background:#211b0f;color:#d9bd6a!important}
+.status-reference{color:#92a8b6!important}
+.status-active_development,.status-development{color:#64d5ff!important}
+
+.interface-register,.material-qualification{display:grid;gap:6px}
+.interface-card,.material-card{padding:8px;border:1px solid #24475a;background:#07141d;border-radius:3px}
+.interface-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.interface-head b,.material-card b{color:#cae8f8;font-size:9px;line-height:1.35}
+.interface-head span,.material-card span{font-size:7px;font-weight:800;letter-spacing:.08em;text-align:right}
+.interface-card p{margin:6px 0;color:#9ab4c4;font-size:8.5px;line-height:1.45}
+.interface-card small,.material-card small{display:block;color:#6f8f9f;font-size:7.5px;line-height:1.4}
+.controlled-requirement{color:#72dfad}
+.evidence-pending{color:#ffd16b}
+.release-blocked{color:#ff8179}
+
+.qualification-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.qualification-summary span{padding:6px;border:1px solid #29485b;background:#081720;color:#9fc2d4;text-align:center;font-size:8px}
+.material-card-grid{display:grid;gap:5px;margin-top:6px}
+.material-card{display:grid;gap:4px}
+.material-card span{color:#ffd16b;text-align:left}
+.gate-list{margin:7px 0 0;padding-left:18px;color:#87a7b8;font-size:8px;line-height:1.5}
+.gate-list b{color:#cde9f7}
+
+.pipeline-grid{display:flex;align-items:stretch;gap:4px;overflow-x:auto;padding-bottom:3px;scrollbar-width:thin}
+.pipe-step{flex:1 0 132px;min-width:132px}
+.pipe-arrow{flex:0 0 18px;display:flex;align-items:center;justify-content:center}
+
+@media(max-width:1450px){
+  .authority-selector{grid-template-columns:1fr;gap:3px}
+  .authority-selector select{max-width:260px}
+}

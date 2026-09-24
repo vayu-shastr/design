@@ -1,5 +1,7 @@
 import "./style.css";
 import baseline from "../config/ek75-baseline.json";
+import governance from "../config/workbench-governance.json";
+import materials from "../config/materials.json";
 import {createState,invalidateFrom,markSolved} from "./engines/state.js";
 import {derivedGeometry,k75SectionAt} from "./engines/geometry.js";
 import {
@@ -20,6 +22,7 @@ import {VayuBridge} from "./integrations/bridge-client.js";
 const $=id=>document.getElementById(id);
 const state=createState();
 let size="M";
+let authorityRevision="5.3.9 E-K75";
 let resultPayload=null;
 let stepLoaded=false;
 let compareA=null;
@@ -58,6 +61,7 @@ function familyLabel(f){
 }
 
 function seedControls(){
+  $("authorityRevision").value=authorityRevision;
   $("size").innerHTML=Object.keys(baseline.sizes).map(s=>`<option>${s}</option>`).join("");
   $("profilePreset").innerHTML='<option value="">Custom / current</option>'+Object.entries(TUBE_PROFILE_PRESETS).map(([id,p])=>`<option value="${id}">${p.label}</option>`).join("");
   $("datumSelect").innerHTML=EDITABLE_DATUMS.map(d=>`<option value="${d.id}">${d.label}</option>`).join("");
@@ -368,6 +372,69 @@ function renderDatumStudio(){
   $("dssStatus").textContent=drop>0
     ?`DSS+ ACTIVE · ${drop.toFixed(1)} mm drop along seat-tube axis · DEVELOPMENT / UNFROZEN`
     :"UNFROZEN · 0 mm · conventional top attachment";
+}
+
+function revisionRecord(){
+  return governance.revisions.find(row=>row.id===authorityRevision)||governance.revisions[1];
+}
+
+function renderRevisionContext(){
+  const row=revisionRecord();
+  $("revisionContext").innerHTML=
+    `<div class="governance-line"><span>Selected view</span><b>${row.label}</b></div>`+
+    `<div class="governance-line"><span>Role</span><b>${String(row.role).replaceAll("_"," ")}</b></div>`+
+    `<div class="governance-line"><span>State</span><b class="status-${String(row.state).toLowerCase()}">${row.state}</b></div>`+
+    `<p>${row.note}</p>`+
+    (row.id==="5.3.9 E-K75"
+      ? `<p class="governance-caution">This is the live frame-geometry authority used by the parametric controls.</p>`
+      : `<p class="governance-caution">Context/compare view only. Changing this selector does not silently rewrite the active E-K75 geometry.</p>`);
+}
+
+function renderInterfaceRegister(){
+  $("interfaceRegister").innerHTML=governance.interfaces.map(row=>{
+    const klass=String(row.state).toLowerCase().replaceAll("_","-");
+    return `<article class="interface-card">
+      <div class="interface-head"><b>${row.id} · ${row.label}</b><span class="${klass}">${row.state}</span></div>
+      <p>${row.requirement}</p>
+      <small>${row.evidence}</small>
+    </article>`;
+  }).join("");
+}
+
+function renderMaterialQualification(){
+  const cards=Object.entries(materials.cards||{});
+  const qualified=cards.filter(([,card])=>card.cltReady&&card.failureReady).length;
+  const stiffnessOnly=cards.filter(([,card])=>card.cltReady&&!card.failureReady).length;
+  const cardHtml=cards.map(([id,card])=>{
+    const missing=[
+      card.E1==null?"E1":null,card.E2==null?"E2":null,card.v12==null?"ν12":null,card.G12==null?"G12":null,
+      card.Xt==null?"Xt":null,card.Xc==null?"Xc":null,card.Yt==null?"Yt":null,card.Yc==null?"Yc":null,
+      card.S==null?"S12":null,card.thickness==null?"cured ply t":null
+    ].filter(Boolean);
+    return `<article class="material-card">
+      <b>${card.label}</b>
+      <span>${card.failureReady?"FAILURE READY":card.cltReady?"STIFFNESS ONLY":"INCOMPLETE"}</span>
+      <small>${missing.length?"Missing: "+missing.join(", "):"Required orthotropic fields present"}</small>
+    </article>`;
+  }).join("");
+  const required=governance.materialQualificationRequired.map(x=>`<li>${x}</li>`).join("");
+  const blocked=Object.entries(materials.blocked_families||{}).map(([id,note])=>`<li><b>${id}</b> — ${note}</li>`).join("");
+  $("materialQualification").innerHTML=
+    `<div class="qualification-summary">
+       <span>Cards ${cards.length}</span><span>Stiffness-only ${stiffnessOnly}</span><span>Failure-ready ${qualified}</span>
+     </div>
+     <div class="governance-warning">Failure criteria remain blocked where strength/shear/process allowables are incomplete. Published fibre values are not silently promoted to laminate allowables.</div>
+     <div class="material-card-grid">${cardHtml}</div>
+     <details><summary>Required qualification dataset</summary><ul class="gate-list">${required}</ul></details>
+     <details><summary>Blocked / incomplete families</summary><ul class="gate-list">${blocked}</ul></details>`;
+}
+
+function renderManufacturingValidationState(){
+  $("manufacturingValidationState").innerHTML=
+    `<div class="governance-line"><span>Laminate</span><b>${state.laminate.status}</b></div>`+
+    `<div class="governance-line"><span>Manufacturing</span><b>${state.manufacturing.status}</b></div>`+
+    `<div class="governance-line"><span>Validation</span><b>${state.validation.status}</b></div>`+
+    `<p>Manufacturing cannot become current until the upstream laminate/geometry evidence is current. Validation remains downstream of manufactured prototype, QC/NDT and applicable physical-test evidence.</p>`;
 }
 
 function renderState(){
@@ -701,6 +768,10 @@ function render(){
   renderTubeDesigner();
   renderLoftStats();
   renderTrace();
+  renderRevisionContext();
+  renderInterfaceRegister();
+  renderMaterialQualification();
+  renderManufacturingValidationState();
   renderPreviewBadge();
   renderDashboardCompanion();
 }
@@ -720,6 +791,10 @@ function applyPreset(id){
   geometryChanged(`${memberLabel(activeFrameMember)} profile preset ${id}`);
 }
 
+$("authorityRevision").addEventListener("change",e=>{
+  authorityRevision=e.target.value;
+  renderRevisionContext();
+});
 $("size").addEventListener("change",e=>loadSize(e.target.value));
 ["tyreW","tyreH","wheelbase","chainstay","seatstay","seatTubeLength","bbDrop","crank","offset","headAngle","junctionX","junctionY","junctionZ","seatstayDrop"].forEach(id=>{
   $(id).addEventListener("input",()=>geometryChanged(id+" changed"));
@@ -1005,7 +1080,7 @@ function activateStage(name,label){
     clearance:()=>{setAnalysisView("clearance");focusPanel("clearanceCard");},
     structure:()=>{setAnalysisView("structure");focusPanel("structurePanel");},
     laminate:()=>{setAnalysisView("laminate");focusPanel("tubeEngineeringPanel");},
-    manufacturing:()=>{setAnalysisView("structure");focusPanel("manufacturingPanel");},
+    manufacturing:()=>{setAnalysisView("structure");focusPanel("manufacturingEvidencePanel");},
     validation:()=>{setAnalysisView("validation");focusPanel("validationPanel");}
   };
   actions[name]?.();

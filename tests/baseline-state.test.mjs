@@ -22,7 +22,7 @@ test("geometry edit invalidates every downstream state",()=>{
   markSolved(s,"fea",{test:true});
   markSolved(s,"failure",{test:true});
   invalidateFrom(s,"geometry","test edit");
-  for(const key of ["cad","clearance","mesh","fea","plyStress","failure","laminate"]) assert.equal(s[key].status,"STALE");
+  for(const key of ["cad","clearance","mesh","fea","plyStress","failure","laminate","manufacturing","validation"]) assert.equal(s[key].status,"STALE");
 });
 
 test("M geometry produces finite derived values",()=>{
