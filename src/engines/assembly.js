@@ -68,3 +68,11 @@ export function buildParametricAssembly({preview,config={}}){
   return {configuration:C,components,authority:"DEVELOPMENT_ASSEMBLY_ENVELOPE",notes:["Component envelopes support fit/interference development; controlled supplier CAD remains required for release."]};
 }
 export function assemblyById(assembly,id){return assembly?.components?.find(x=>x.id===id)||null;}
+
+export function buildFrameInterferenceEnvelopes(preview){
+  return (preview?.tubes||[]).map(t=>component(
+    "FRAME_ENV_"+t.id,"frame_envelope","segment",midpoint(t.a,t.b),
+    {radiusMm:Number(t.r||6),a:t.a,b:t.b},
+    {source:"LIVE_PREVIEW_ENVELOPE",releaseAuthority:"CONTROLLED_CAD_REQUIRED"}
+  ));
+}
