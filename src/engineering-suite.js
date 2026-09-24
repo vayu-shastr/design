@@ -146,7 +146,12 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
 
   function massState(){
     const mats={};
-    for(const [id,density] of Object.entries(materialDensity))mats[id]={densityGcm3:density};
+    const ids=new Set([...(plyBook.plies||[]).map(p=>p.materialId),...Object.keys(materialDensity)]);
+    for(const id of ids){
+      const card=materialCards[id]||{};
+      const density=Number(materialDensity[id]||card.densityGcm3||card.density||0);
+      mats[id]={densityGcm3:Number.isFinite(density)&&density>0?density:null};
+    }
     const result=calculateLaminateMass({patches:Object.fromEntries(Object.entries(patchAreas).map(([k,v])=>[k,{areaMm2:v}])),plies:plyBook.plies,materials:mats,wastePct:num("suiteWastePct",0)});
     const roll=frameMassRollup({laminateMassG:result.totalG,insertsG:num("suiteInsertMass",0),paintG:num("suitePaintMass",0),adhesiveG:num("suiteAdhesiveMass",0),hardwareG:num("suiteHardwareMass",0)});
     return {result,roll};
@@ -376,16 +381,48 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     });
 
     if($("suiteMfgStage"))$("suiteMfgStage").innerHTML=MANUFACTURING_STAGES.map(x=>`<option>${x}</option>`).join("");
-    $("suiteSetMfg")?.addEventListener("click",()=>{manufacturing=updateManufacturingStage(manufacturing,text("suiteMfgStage"),{status:text("suiteMfgStatus")});render();});
+    $("suiteSetMfg")?.addEventListener("click",()=>{
+      try{
+        const evidence=text("suiteMfgEvidence").trim();
+        manufacturing=updateManufacturingStage(manufacturing,text("suiteMfgStage"),{
+          status:text("suiteMfgStatus"),evidence:evidence?[evidence]:[]
+        });
+        if(evidence&&!evidenceRegistry.items.some(x=>x.id==="MFG:"+text("suiteMfgStage"))){
+          evidenceRegistry=addEvidence(evidenceRegistry,{id:"MFG:"+text("suiteMfgStage"),domain:"MANUFACTURING",ref:evidence,status:"ATTACHED"});
+        }
+        render();
+      }catch(e){$("suiteMfgSummary").textContent="Manufacturing update blocked: "+e.message;}
+    });
 
     if($("suiteNdtMethod"))$("suiteNdtMethod").innerHTML=NDT_METHODS.map(x=>`<option>${x}</option>`).join("");
     $("suiteAddInspection")?.addEventListener("click",()=>{
-      try{qc={...qc,items:[...qc.items,createInspection({id:text("suiteInspectionId"),zone:text("suiteInspectionZone"),method:text("suiteNdtMethod"),criterion:text("suiteInspectionCriterion"),result:text("suiteInspectionResult")})]};render();}
-      catch(e){$("suiteMfgSummary").textContent="Inspection blocked: "+e.message;}
+      try{
+        const evidence=text("suiteInspectionEvidence").trim();
+        const row=createInspection({
+          id:text("suiteInspectionId"),zone:text("suiteInspectionZone"),method:text("suiteNdtMethod"),
+          criterion:text("suiteInspectionCriterion"),result:text("suiteInspectionResult"),
+          evidence:evidence?[evidence]:[]
+        });
+        qc={...qc,items:[...qc.items,row]};
+        if(evidence&&!evidenceRegistry.items.some(x=>x.id==="QC:"+row.id)){
+          evidenceRegistry=addEvidence(evidenceRegistry,{id:"QC:"+row.id,domain:"QC_NDT",ref:evidence,status:"ATTACHED"});
+        }
+        render();
+      }catch(e){$("suiteMfgSummary").textContent="Inspection blocked: "+e.message;}
     });
 
     if($("suiteValidationCase"))$("suiteValidationCase").innerHTML=VALIDATION_CASES.map(x=>`<option>${x}</option>`).join("");
-    $("suiteSetValidation")?.addEventListener("click",()=>{validation=updateValidationCase(validation,text("suiteValidationCase"),{status:text("suiteValidationStatus")});render();});
+    $("suiteSetValidation")?.addEventListener("click",()=>{
+      try{
+        const evidence=text("suiteValidationEvidence").trim();
+        const id=text("suiteValidationCase");
+        validation=updateValidationCase(validation,id,{status:text("suiteValidationStatus"),evidence:evidence?[evidence]:[]});
+        if(evidence&&!evidenceRegistry.items.some(x=>x.id==="VAL:"+id)){
+          evidenceRegistry=addEvidence(evidenceRegistry,{id:"VAL:"+id,domain:"VALIDATION",ref:evidence,status:"ATTACHED"});
+        }
+        render();
+      }catch(e){$("suiteMfgSummary").textContent="Validation update blocked: "+e.message;}
+    });
 
     ["suiteWastePct","suiteInsertMass","suitePaintMass","suiteAdhesiveMass","suiteHardwareMass"].forEach(id=>$(id)?.addEventListener("input",render));
     $("suiteBomSet")?.addEventListener("click",()=>{bom=upsertBomItem(bom,{id:text("suiteBomId"),description:text("suiteBomId"),qty:num("suiteBomQty",1),massG:num("suiteBomMass"),status:"USER_ENTERED"});render();});
