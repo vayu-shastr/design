@@ -30,9 +30,46 @@ export function envelopeGap(a,b){
   const oz=Math.min(A.max.z,B.max.z)-Math.max(A.min.z,B.min.z);
   return -Math.min(ox,oy,oz);
 }
+function segmentSamples(seg,count=48){
+  const a=seg.dimensions.a,b=seg.dimensions.b,out=[];
+  for(let i=0;i<=count;i++){const t=i/count;out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});}
+  return out;
+}
+function torusSegmentGap(torus,seg){
+  const c=torus.center,d=torus.dimensions,R=+d.majorRadiusMm,r=+d.tubeRadiusMm,rs=+seg.dimensions.radiusMm||0;
+  let min=Infinity;
+  for(const p of segmentSamples(seg)){
+    const radial=Math.hypot(p.x-c.x,p.z-c.z);
+    const tubeDistance=Math.hypot(radial-R,p.y-c.y);
+    min=Math.min(min,tubeDistance-r-rs);
+  }
+  return min;
+}
+function discSegmentGap(disc,seg){
+  const c=disc.center,d=disc.dimensions,R=+d.radiusMm,t=(+d.thicknessMm||2)/2,rs=+seg.dimensions.radiusMm||0;
+  let min=Infinity;
+  for(const p of segmentSamples(seg)){
+    const radial=Math.hypot(p.x-c.x,p.z-c.z),dy=Math.abs(p.y-c.y);
+    const dr=Math.max(0,radial-R),da=Math.max(0,dy-t);
+    const outside=Math.hypot(dr,da);
+    const inside=radial<=R&&dy<=t?-Math.min(R-radial,t-dy):outside;
+    min=Math.min(min,inside-rs);
+  }
+  return min;
+}
+function shapeGap(a,b){
+  if(a.shape==="torus"&&b.shape==="segment")return torusSegmentGap(a,b);
+  if(b.shape==="torus"&&a.shape==="segment")return torusSegmentGap(b,a);
+  if(a.shape==="disc"&&b.shape==="segment")return discSegmentGap(a,b);
+  if(b.shape==="disc"&&a.shape==="segment")return discSegmentGap(b,a);
+  return envelopeGap(a,b);
+}
 const DEFAULT_IGNORES=new Set([
   "AXLE_REAR|WHEEL_REAR","AXLE_FRONT|WHEEL_FRONT","ROTOR_REAR|WHEEL_REAR","ROTOR_FRONT|WHEEL_FRONT",
-  "BB_SHELL|CHAINRING","BB_SHELL|CRANK","HEADSET_UPPER|STEM"
+  "BB_SHELL|CHAINRING","BB_SHELL|CRANK","HEADSET_UPPER|STEM",
+  "BB_SHELL|FRAME_ENV_CHAINSTAY","BB_SHELL|FRAME_ENV_DOWN_TUBE","BB_SHELL|FRAME_ENV_SEAT_TUBE",
+  "HEADSET_LOWER|FRAME_ENV_HEAD_TUBE","HEADSET_LOWER|FRAME_ENV_FORK_UPPER","HEADSET_UPPER|FRAME_ENV_HEAD_TUBE",
+  "SEATPOST|FRAME_ENV_SEAT_TUBE","AXLE_REAR|FRAME_ENV_CHAINSTAY","AXLE_REAR|FRAME_ENV_SEATSTAY","AXLE_FRONT|FRAME_ENV_FORK_LOWER"
 ]);
 function key(a,b){return [a.id,b.id].sort().join("|");}
 export function scanAssemblyInterferences(assembly,{minimumGapMm=2,ignorePairs=[]}={}){
@@ -41,16 +78,19 @@ export function scanAssemblyInterferences(assembly,{minimumGapMm=2,ignorePairs=[
   for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
     const a=items[i],b=items[j],k=key(a,b);
     if(ignored.has(k))continue;
-    const gap=envelopeGap(a,b);
-    const status=gap<0?"INTERFERENCE":gap<minimumGapMm?"MARGIN_LOW":"CLEAR";
-    rows.push({a:a.id,b:b.id,gapMm:gap,status,method:"CONSERVATIVE_AABB_ENVELOPE"});
+    const gap=shapeGap(a,b);
+    const service=a.kind==="service_envelope"||b.kind==="service_envelope";
+    const status=gap<0?(service?"SERVICE_BLOCKED":"INTERFERENCE"):gap<minimumGapMm?"MARGIN_LOW":"CLEAR";
+    rows.push({a:a.id,b:b.id,gapMm:gap,status,method:(a.shape==="torus"||b.shape==="torus"||a.shape==="disc"||b.shape==="disc")?"SHAPE_AWARE_ENVELOPE":"CONSERVATIVE_AABB_ENVELOPE"});
   }
   rows.sort((x,y)=>x.gapMm-y.gapMm);
+  const hard=rows.filter(x=>x.status==="INTERFERENCE");
+  const service=rows.filter(x=>x.status==="SERVICE_BLOCKED");
   return {
-    status:rows.some(x=>x.status==="INTERFERENCE")?"FAIL":rows.some(x=>x.status==="MARGIN_LOW")?"PARTIAL":"PASS",
+    status:hard.length?"FAIL":service.length?"PARTIAL_SERVICE":rows.some(x=>x.status==="MARGIN_LOW")?"PARTIAL":"PASS",
     minimumGapMm,
-    governing:rows[0]||null,
-    rows,
+    governing:hard[0]||service[0]||rows[0]||null,
+    rows,hardInterferences:hard,serviceBlocks:service,
     authority:"DEVELOPMENT_SCREENING_ONLY"
   };
 }
