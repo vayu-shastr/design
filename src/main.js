@@ -1341,7 +1341,14 @@ engineeringSuite=initEngineeringSuite({
   getInputs:inputs,
   getState:()=>state,
   getRevision:()=>authorityRevision,
-  getConfigurationId:()=>baseline.configuration_id
+  getConfigurationId:()=>baseline.configuration_id,
+  onValidatedFeaResult:(payload,label)=>{
+    markSolved(state,"fea",{source:label||"validated FEA result",at:new Date().toISOString()});
+    if(payload?.field&&payload?.source&&Array.isArray(payload?.meshes)){
+      try{applyResultPayload(payload,label||"validated FEA result",{store:true});}catch{}
+    }
+    render();
+  }
 });
 setupDashboardShell();
 seedControls();
