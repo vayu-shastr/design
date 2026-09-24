@@ -55,7 +55,15 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   function refreshGeometry(){
     const preview=getPreview();if(!preview)return;
     const tyre=num("tyreW",35);
-    assembly=buildParametricAssembly({preview,config:{wheels:{tyreWidthMm:tyre,tyreHeightMm:num("tyreH",35)}}});
+    assembly=buildParametricAssembly({preview,config:{
+      bb:{shellWidthMm:num("suiteBbWidth",85.5)},
+      seatpost:{diameterMm:num("suiteSeatpostDia",27.2)},
+      wheels:{tyreWidthMm:tyre,tyreHeightMm:num("tyreH",35),rimInternalMm:num("suiteRimInternal",25),rimDepthMm:num("suiteRimDepth",45)},
+      axles:{front:{widthMm:num("suiteFrontAxle",100)},rear:{widthMm:num("suiteRearAxle",142)}},
+      brakes:{frontRotorMm:num("suiteFrontRotor",160),rearRotorMm:num("suiteRearRotor",140)},
+      cockpit:{stemLengthMm:num("suiteStemLength",90)},
+      routing:{penetrationDiameterMm:num("suitePortDia",6)}
+    }});
     interference=scanAssemblyInterferences({components:[...assembly.components,...buildFrameInterferenceEnvelopes(preview)]},{minimumGapMm:num("suiteMinGap",2)});
     toe=toeOverlapSweep({
       bb:preview.nodes.bb,frontAxle:preview.nodes.front,wheelRadius:preview.wheelRadius,
@@ -161,7 +169,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   }
 
   function wire(){
-    ["suiteMinGap","suiteShoeLength","suiteCleatHeel","suiteShoeWidth"].forEach(id=>$(id)?.addEventListener("input",refreshGeometry));
+    ["suiteBbWidth","suiteSeatpostDia","suiteRimInternal","suiteRimDepth","suiteFrontRotor","suiteRearRotor","suiteFrontAxle","suiteRearAxle","suiteStemLength","suitePortDia","suiteMinGap","suiteShoeLength","suiteCleatHeel","suiteShoeWidth"].forEach(id=>$(id)?.addEventListener("input",refreshGeometry));
     $("suiteAssemblyVisible")?.addEventListener("change",()=>viewer.updateAssembly(assembly,{visible:$("suiteAssemblyVisible").checked}));
 
     $("suiteAddPly")?.addEventListener("click",()=>{
