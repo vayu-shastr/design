@@ -189,6 +189,7 @@ export class StepViewer{
         kind==="rim"?0x637888:
         kind==="brake"?0x98a7b1:
         kind==="drivetrain"?0x5e6f78:
+        kind==="saddle"?0x222d34:
         kind==="cockpit"?0x6d7f89:
         kind==="routing"||kind==="laminate_reinforcement"?0x48bfe8:
         kind==="interface"?0x7b9fb4:0x81939f,
