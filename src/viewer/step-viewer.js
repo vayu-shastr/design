@@ -651,7 +651,8 @@ export class StepViewer{
   }
 
   sceneBox(){
-    const objects=[...this.meshes,...this.previewMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.toeMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
+    const referenceObjects=this.referenceMode==="PRIMARY"?this.meshes:[];
+    const objects=[...referenceObjects,...this.previewMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.toeMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
     return objects.length?finiteBox(objects):new THREE.Box3(new THREE.Vector3(-500,-100,0),new THREE.Vector3(500,100,700));
   }
 
@@ -660,10 +661,10 @@ export class StepViewer{
     const span=Math.max(size.x,size.y,size.z,600);
     this.controls.target.copy(center);
     this.camera.up.set(0,0,1);
-    if(name==="SIDE")this.camera.position.set(center.x,center.y-span*1.58,center.z);
-    else if(name==="TOP"){this.camera.position.set(center.x,center.y,center.z+span*1.72);this.camera.up.set(0,1,0);}
-    else if(name==="FRONT")this.camera.position.set(center.x+span*1.72,center.y,center.z);
-    else this.camera.position.set(center.x+span*.95,center.y-span*1.05,center.z+span*.72);
+    if(name==="SIDE")this.camera.position.set(center.x,center.y-span*1.16,center.z+span*.02);
+    else if(name==="TOP"){this.camera.position.set(center.x,center.y,center.z+span*1.34);this.camera.up.set(0,1,0);}
+    else if(name==="FRONT")this.camera.position.set(center.x+span*1.34,center.y,center.z);
+    else this.camera.position.set(center.x+span*.78,center.y-span*.86,center.z+span*.58);
     this.camera.near=Math.max(.1,span/5000);
     this.camera.far=span*20;
     this.camera.updateProjectionMatrix();
