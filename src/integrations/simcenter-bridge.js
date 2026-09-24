@@ -18,3 +18,21 @@ export function buildSimcenterStructuralCase({configurationId,geometryFingerprin
     status:"PREPARED_NOT_RUN"
   };
 }
+
+export function validateSimcenterResult(envelope,caseDef){
+  const e=[];
+  const result=envelope?.result??envelope;
+  if(!result||typeof result!=="object")e.push("result missing");
+  const configurationId=result?.configurationId??result?.case?.configurationId;
+  const geometryFingerprint=result?.geometryFingerprint??result?.case?.geometryFingerprint;
+  if(configurationId&&configurationId!==caseDef?.configurationId)e.push("configuration mismatch");
+  if(caseDef?.geometryFingerprint&&geometryFingerprint&&geometryFingerprint!==caseDef.geometryFingerprint)e.push("geometry fingerprint mismatch");
+  const fields=result?.fields??result?.outputs??result?.meshes;
+  if(!fields)e.push("solver fields missing");
+  return {
+    ok:e.length===0,
+    status:e.length?"BLOCKED":"ACCEPTED_FOR_DEVELOPMENT",
+    errors:e,
+    result
+  };
+}
