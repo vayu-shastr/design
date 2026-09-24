@@ -44,6 +44,7 @@ export function buildParametricAssembly({preview,config={}}){
   );
   const headAxis=along(n.headBottom,n.headTop,distance(n.headBottom,n.headTop)+C.cockpit.stemLengthMm*.25);
   const stemEnd=v(headAxis.x+C.cockpit.stemLengthMm,headAxis.y,headAxis.z);
+  const saddleCenter=v(seatTopExtended.x+18,seatTopExtended.y,seatTopExtended.z+12);
   const dtMid=midpoint(n.bb,n.junction);
   const fdPort=along(n.bb,n.seatTop,Math.min(130,distance(n.bb,n.seatTop)*.35));
   const rdPort=along(n.bb,n.junction,Math.min(115,distance(n.bb,n.junction)*.28));
@@ -64,6 +65,7 @@ export function buildParametricAssembly({preview,config={}}){
     component("SEATPOST","interface","segment",midpoint(n.seatTop,seatTopExtended),{radiusMm:C.seatpost.diameterMm/2,a:n.seatTop,b:seatTopExtended},{diameterMm:C.seatpost.diameterMm,insertionMm:C.seatpost.insertionMm}),
     component("STEM","cockpit","segment",midpoint(headAxis,stemEnd),{radiusMm:16,a:headAxis,b:stemEnd},{lengthMm:C.cockpit.stemLengthMm}),
     component("HANDLEBAR","cockpit","cylinder",stemEnd,{radiusMm:12,lengthMm:C.cockpit.barWidthMm,axis:"Y"}),
+    component("SADDLE","saddle","box",saddleCenter,{x:245,y:138,z:24},{releaseAuthority:"CONFIGURED_SADDLE_CAD_REQUIRED"}),
     component("CHAINRING","drivetrain","disc",v(n.bb.x,-C.bb.shellWidthMm/2-8,n.bb.z),{radiusMm:C.drivetrain.chainringDiameterMm/2,thicknessMm:4,axis:"Y"},{teeth:C.drivetrain.chainringTeeth}),
     component("CRANK","drivetrain","segment",midpoint(n.bb,n.crankEnd),{radiusMm:6,a:n.bb,b:n.crankEnd}),
     component("UDH","drivetrain","box",v(n.rear.x,-C.axles.rear.widthMm/2+5,n.rear.z),{x:18,y:8,z:34},{standard:"UDH"}),
