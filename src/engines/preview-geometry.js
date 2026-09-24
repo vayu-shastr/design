@@ -60,10 +60,20 @@ export function computePreviewGeometry({size,inputs}){
   const headBottom=offset(headBottomBase,overrides.headBottom);
 
   const seatDir={x:-Math.cos(sa),y:0,z:Math.sin(sa)};
-  const requestedSeatTube=Number(inputs.seatTubeLength??size.seat_tube);
-  const seatTubeLength=Number.isFinite(requestedSeatTube)&&requestedSeatTube>0
-    ?requestedSeatTube
-    :Number(size.seat_tube||500);
+  const requestedSeatTube=Number(inputs.seatTubeLength);
+  const requestedSeatstay=Number(inputs.seatstay);
+  let seatTubeLength;
+  if(Number.isFinite(requestedSeatTube)&&requestedSeatTube>0){
+    seatTubeLength=requestedSeatTube;
+  }else if(Number.isFinite(requestedSeatstay)&&requestedSeatstay>0){
+    const dx=bbBase.x-rearBase.x,dy=bbBase.y-rearBase.y,dz=bbBase.z-rearBase.z;
+    const b=2*(dx*seatDir.x+dy*seatDir.y+dz*seatDir.z);
+    const c=dx*dx+dy*dy+dz*dz-requestedSeatstay*requestedSeatstay;
+    const solved=positiveRoot(1,b,c);
+    seatTubeLength=Number.isFinite(solved)&&solved>0?solved:Number(size.seat_tube||500);
+  }else{
+    seatTubeLength=Number(size.seat_tube||500);
+  }
   const seatTopBase={
     x:bbBase.x+seatDir.x*seatTubeLength,
     y:0,
