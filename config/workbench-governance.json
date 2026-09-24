@@ -1,0 +1,94 @@
+{
+  "identity": {
+    "company": "Vāyú Shastr Pvt Ltd",
+    "product": "VYNDI",
+    "workbench": "VAEA Engineering Workbench",
+    "role": "engineering_design_workbench",
+    "governanceBoundary": "VYNDI OS consumes engineering evidence and release state; this design repository remains the engineering workbench."
+  },
+  "revisions": [
+    {
+      "id": "5.3.8",
+      "label": "Rev 5.3.8",
+      "role": "controlled_reference",
+      "state": "REFERENCE",
+      "note": "Retained for controlled comparison only; not the active frame datum."
+    },
+    {
+      "id": "5.3.9 E-K75",
+      "label": "Rev 5.3.9 E-K75",
+      "role": "frame_geometry_authority",
+      "state": "ACTIVE_DEVELOPMENT",
+      "note": "Active workbench frame datum. DT/HT +8 mm E-K75 shift remains the zero-delta baseline."
+    },
+    {
+      "id": "5.4 FK75",
+      "label": "Rev 5.4 FK75",
+      "role": "preferred_front_end_development",
+      "state": "DEVELOPMENT",
+      "note": "Preferred fork/front-end development freeze; not tooling or production release."
+    }
+  ],
+  "interfaces": [
+    {
+      "id": "IF-BB",
+      "label": "Bottom bracket",
+      "requirement": "T47 internal, 85.5 mm shell width, 0.25 mm facing allowance per side",
+      "state": "CONTROLLED_REQUIREMENT",
+      "evidence": "Controlled CAD section, tool clearance and crank/spindle fit evidence required."
+    },
+    {
+      "id": "IF-HT",
+      "label": "Headset / steerer",
+      "requirement": "IS41 upper / IS52 lower, 45×36 bearing seats, 1¼–1½ tapered fork",
+      "state": "EVIDENCE_PENDING",
+      "evidence": "Bearing-seat, crown-race, stack and hose-path CAD evidence required."
+    },
+    {
+      "id": "IF-SP",
+      "label": "Seatpost / clamp",
+      "requirement": "Ø27.2 mm seatpost interface with insertion, clamp, slot/gasket and local reinforcement",
+      "state": "EVIDENCE_PENDING",
+      "evidence": "Section, insertion and service-fit evidence required."
+    },
+    {
+      "id": "IF-WHL",
+      "label": "Wheel / tyre envelope",
+      "requirement": "700C, 25 mm internal rim basis, selectable 28–40 mm inflated tyre envelope",
+      "state": "RELEASE_BLOCKED",
+      "evidence": "Tolerance-aware tyre/frame/fork clearance proof required before release."
+    },
+    {
+      "id": "IF-BRK",
+      "label": "Brake / rotor",
+      "requirement": "Flat-mount road disc with 140/160 mm rotor and assembly collision checks",
+      "state": "EVIDENCE_PENDING",
+      "evidence": "Rotor/caliper/fork/stay clearance evidence required."
+    },
+    {
+      "id": "IF-DRV",
+      "label": "Drivetrain / UDH",
+      "requirement": "12×142 rear, UDH, chainline, chainring/CS, crank/heel, FD/RD and service-clearance checks",
+      "state": "EVIDENCE_PENDING",
+      "evidence": "Configured drivetrain assembly and service envelope required."
+    },
+    {
+      "id": "IF-ROUTE",
+      "label": "Internal routing",
+      "requirement": "Brake hoses, Di2 wiring/battery and penetrations linked to local laminate reinforcement",
+      "state": "EVIDENCE_PENDING",
+      "evidence": "Routing, extraction and penetration-reinforcement register required."
+    }
+  ],
+  "materialQualificationRequired": [
+    "Commercial prepreg / resin system",
+    "FAW and cured-ply thickness",
+    "Density",
+    "E1 / E2 / G12 / ν12",
+    "Xt / Xc / Yt / Yc / S12",
+    "Interlaminar / process allowables",
+    "Cure cycle and Tg",
+    "Environmental knock-downs",
+    "Supplier certificate and revision"
+  ]
+}
