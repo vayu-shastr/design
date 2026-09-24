@@ -711,6 +711,18 @@ export class StepViewer{
 
   fit(){this.setView("ISO");}
 
+  setResultMode(active){
+    const on=Boolean(active);
+    this.previewRoot.visible=!on;
+    this.assemblyRoot.visible=!on;
+    this.revisionGhostRoot.visible=!on;
+    this.toeRoot.visible=!on;
+    this.loftRoot.visible=!on;
+    this.frameSurfaceRoot.visible=!on;
+    this.referenceRoot.visible=true;
+    if(on)this.setReferenceMode("PRIMARY");
+  }
+
   resetMaterial(){
     for(const m of this.meshes){
       m.geometry.deleteAttribute("color");
@@ -737,7 +749,9 @@ export class StepViewer{
       mesh.geometry.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));
       mesh.material.vertexColors=true;
       mesh.material.color.set(0xffffff);
-      mesh.material.opacity=.9;
+      mesh.material.opacity=.98;
+      mesh.material.transparent=false;
+      mesh.material.depthWrite=true;
       mesh.material.needsUpdate=true;
       applied++;
     }

@@ -205,8 +205,23 @@
           <div><i class="legend-swatch reference"></i>Imported STEP reference</div>
         </div>
         <div class="viewport-status-banner">
-          <span>Engineering geometry</span>
+          <span id="viewportModeLabel">Engineering geometry</span>
           <b id="dashboardStageName">DESIGN</b>
+        </div>
+        <div id="resultLegend" class="result-legend" hidden>
+          <div id="resultLegendTitle" class="result-legend-title">SCALAR FIELD</div>
+          <div id="resultLegendLoadCase" class="result-legend-case">Load case —</div>
+          <div class="result-legend-body">
+            <div class="result-gradient"></div>
+            <div class="result-ticks">
+              <b id="resultLegendMax">—</b>
+              <span id="resultLegendQ3">—</span>
+              <span id="resultLegendMid">—</span>
+              <span id="resultLegendQ1">—</span>
+              <b id="resultLegendMin">—</b>
+            </div>
+          </div>
+          <div id="resultLegendSource" class="result-legend-source">Validated solver result</div>
         </div>
         <div id="viewport"></div>
       </div>
