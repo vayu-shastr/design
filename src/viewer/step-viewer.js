@@ -83,6 +83,7 @@ export class StepViewer{
     this.activeFrameMember="DOWN_TUBE";
     this.frameWireframeEnabled=false;
     this.stepMeta=null;
+    this.referenceMode="GHOST";
     this.occt=null;
     this.onSelect=onSelect||(()=>{});
     this.selected=null;
@@ -179,16 +180,25 @@ export class StepViewer{
     this.assemblyMeshes=[];
   }
 
-  updateAssembly(assembly,{visible=true,opacity=.72}={}){
+  updateAssembly(assembly,{visible=true,opacity=.72,showServiceEnvelopes=false}={}){
     this.clearAssembly();
     if(!visible||!assembly?.components?.length)return;
     const baseMaterial=(kind)=>new THREE.MeshStandardMaterial({
-      color:kind==="service_envelope"?0xffb84d:kind==="drivetrain"?0x84d65a:kind==="brake"?0xe06363:kind==="interface"?0x79bce8:0xaab8c4,
-      metalness:.08,roughness:.44,transparent:true,
-      opacity:kind==="service_envelope"?.18:opacity,
+      color:kind==="service_envelope"?0xffb84d:
+        kind==="wheel"?0x17252f:
+        kind==="rim"?0x637888:
+        kind==="brake"?0x98a7b1:
+        kind==="drivetrain"?0x5e6f78:
+        kind==="cockpit"?0x6d7f89:
+        kind==="routing"||kind==="laminate_reinforcement"?0x48bfe8:
+        kind==="interface"?0x7b9fb4:0x81939f,
+      metalness:kind==="brake"||kind==="drivetrain"?.42:.12,
+      roughness:kind==="wheel"?.68:.38,transparent:true,
+      opacity:kind==="service_envelope"?.16:kind==="routing"?.5:opacity,
       depthWrite:kind!=="service_envelope"
     });
     for(const item of assembly.components){
+      if(item.kind==="service_envelope"&&!showServiceEnvelopes)continue;
       const d=item.dimensions||{},mat=baseMaterial(item.kind);
       let mesh=null;
       if(item.shape==="torus"){
@@ -337,7 +347,7 @@ export class StepViewer{
   highlightFrameMember(id,{notify=true}={}){
     const group=canonicalMemberId(id);
     this.activeFrameMember=group;
-    const hasStep=this.meshes.length>0;
+    const hasStep=this.meshes.length>0&&this.referenceMode==="PRIMARY";
     let primary=null;
     for(const object of this.frameSurfaceMeshes){
       if(object.isLineSegments){
@@ -531,7 +541,7 @@ export class StepViewer{
         translation:this.referenceRoot.position.toArray()
       }
     };
-    this.setReferenceOpacity(.92);
+    this.setReferenceMode("GHOST");
     this.highlightFrameMember(this.activeFrameMember,{notify:false});
     this.setView("SIDE");
     return {
@@ -546,7 +556,13 @@ export class StepViewer{
   }
 
   setReferenceOpacity(value){
-    for(const m of this.meshes){m.material.opacity=value;m.material.transparent=value<1;m.material.needsUpdate=true;}
+    for(const m of this.meshes){m.material.opacity=value;m.material.transparent=value<1;m.material.depthWrite=value>.35;m.material.needsUpdate=true;}
+  }
+
+  setReferenceMode(mode="GHOST"){
+    this.referenceMode=mode==="PRIMARY"?"PRIMARY":"GHOST";
+    this.setReferenceOpacity(this.referenceMode==="PRIMARY"?.88:.16);
+    this.highlightFrameMember(this.activeFrameMember,{notify:false});
   }
 
   updatePreview(preview,{dirty=true,tyreHeight=35,tyreWidth=35,showSkeleton=false}={}){
@@ -600,7 +616,9 @@ export class StepViewer{
       this.previewMeshes.push(j);
     }
 
-    this.setReferenceOpacity(this.stepMeta?(dirty?.72:.95):(dirty?.24:.55));
+    if(this.stepMeta){
+      this.setReferenceOpacity(this.referenceMode==="PRIMARY"?(dirty?.58:.9):.16);
+    }
   }
 
   pick(e){
