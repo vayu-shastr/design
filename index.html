@@ -3,17 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
-  <title>VELOXIS · VAEA Engineering Workbench</title>
+  <title>Vāyú Shastr · VYNDI VAEA Engineering Workbench</title>
   <script type="module" src="/src/main.js"></script>
 </head>
 <body>
   <header class="app-header">
     <div class="brand-block">
-      <div class="veloxis-wordmark">VELOXIS</div>
+      <img class="vayu-logo" src="/brand/vayu-official.svg" alt="Vāyú Shastr Pvt Ltd">
       <div class="brand-divider"></div>
       <div>
-        <div class="product-title">VAEA · Engineering Workbench</div>
-        <div class="product-subtitle">Geometry · Aerodynamics · Composites · Performance · Validation</div>
+        <div class="vayu-wordmark">VĀYÚ SHASTR PVT LTD</div>
+        <div class="product-title">VYNDI · VAEA Engineering Workbench</div>
+        <div class="product-subtitle">Geometry · CAD · Aerodynamics · Composites · Manufacturing · Validation</div>
       </div>
     </div>
     <div class="header-centre">
@@ -21,7 +22,14 @@
       <div class="motto-sub">ENGINEERED FOR ENDURANCE</div>
     </div>
     <div class="header-right">
-      <div class="rev-chip">Rev 5.3.9 E-K75</div>
+      <div class="authority-selector">
+        <span>AUTHORITY VIEW</span>
+        <select id="authorityRevision" aria-label="Engineering authority view">
+          <option value="5.3.8">Rev 5.3.8 · controlled reference</option>
+          <option value="5.3.9 E-K75" selected>Rev 5.3.9 E-K75 · frame authority</option>
+          <option value="5.4 FK75">Rev 5.4 FK75 · front-end development</option>
+        </select>
+      </div>
       <div id="stateStrip"></div>
     </div>
   </header>
@@ -199,7 +207,7 @@
         <section id="consequenceCard" class="diagnostic-card consequence-summary">
           <div class="diag-head">Design Change → Consequence</div>
           <div class="consequence-chain">
-            <span>Geometry</span><i>→</i><span>Clearance</span><i>→</i><span>Mesh</span><i>→</i><span>FEA</span><i>→</i><span>Ply Stress</span><i>→</i><span>Failure</span><i>→</i><span>Laminate</span>
+            <span>Geometry</span><i>→</i><span>CAD</span><i>→</i><span>Clearance</span><i>→</i><span>Mesh</span><i>→</i><span>FEA</span><i>→</i><span>Ply Stress</span><i>→</i><span>Failure</span><i>→</i><span>Laminate</span><i>→</i><span>Manufacturing</span><i>→</i><span>Validation</span>
           </div>
           <div class="diag-caption">Any geometry change invalidates downstream evidence until regenerated and re-solved.</div>
         </section>
@@ -208,19 +216,25 @@
       <div class="pipeline-panel">
         <div class="pipeline-title">Design Change → Consequence Pipeline</div>
         <div class="pipeline-grid">
-          <div class="pipe-step active"><b>1. Geometry Change</b><span>Current parametric configuration</span></div>
+          <div class="pipe-step active"><b>1. Geometry</b><span>Parametric configuration</span></div>
           <div class="pipe-arrow">→</div>
-          <div class="pipe-step"><b>2. Clearance</b><span>Tyre / DT / crown / toe</span></div>
+          <div class="pipe-step"><b>2. CAD</b><span>Controlled B-rep / STEP</span></div>
           <div class="pipe-arrow">→</div>
-          <div class="pipe-step"><b>3. Mesh Update</b><span>Local refinement / junctions</span></div>
+          <div class="pipe-step"><b>3. Clearance</b><span>Tyre / crown / drivetrain / service</span></div>
           <div class="pipe-arrow">→</div>
-          <div class="pipe-step"><b>4. FEA</b><span>Load cases require solver evidence</span></div>
+          <div class="pipe-step"><b>4. Mesh</b><span>Converged model</span></div>
           <div class="pipe-arrow">→</div>
-          <div class="pipe-step"><b>5. Ply Stress</b><span>σ₁ · σ₂ · τ₁₂</span></div>
+          <div class="pipe-step"><b>5. FEA</b><span>Solver + load-case evidence</span></div>
           <div class="pipe-arrow">→</div>
-          <div class="pipe-step"><b>6. Failure</b><span>Tsai-Wu / Hashin</span></div>
+          <div class="pipe-step"><b>6. Ply Stress</b><span>σ₁ · σ₂ · τ₁₂</span></div>
           <div class="pipe-arrow">→</div>
-          <div class="pipe-step"><b>7. Validation</b><span>Prototype / ISO / review</span></div>
+          <div class="pipe-step"><b>7. Failure</b><span>Tsai-Wu / Hashin</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><b>8. Laminate</b><span>Ply book / transitions</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><b>9. Manufacturing</b><span>DFM / tooling / QC-NDT</span></div>
+          <div class="pipe-arrow">→</div>
+          <div class="pipe-step"><b>10. Validation</b><span>Prototype / ISO / release evidence</span></div>
         </div>
       </div>
     </section>
@@ -232,6 +246,11 @@
         <button class="analysis-tab" data-panel="clearance">CLEARANCE</button>
         <button class="analysis-tab" data-panel="validation">VALIDATION</button>
       </div>
+
+      <section id="authorityContextPanel" class="panel authority-context-panel" data-analysis-view="structure laminate clearance validation">
+        <div class="panel-head"><h3>Configuration Control</h3><span class="panel-kicker">revision authority</span></div>
+        <div id="revisionContext" class="governance-readout"></div>
+      </section>
 
       <section id="structurePanel" class="panel result-overview" data-analysis-view="structure">
         <div class="panel-head"><h3>Analysis Result Matrix</h3><span class="panel-kicker">solver governed</span></div>
@@ -264,6 +283,16 @@
         <div id="clearanceAnalysis" class="mono">Exact surface clearance requires matching CAD/clearance evidence.</div>
       </section>
 
+      <section id="interfaceRegisterPanel" class="panel" data-analysis-view="clearance validation">
+        <div class="panel-head"><h3>Component Interface Register</h3><span class="panel-kicker">fit / service / evidence</span></div>
+        <div id="interfaceRegister" class="interface-register"></div>
+      </section>
+
+      <section id="materialQualificationPanel" class="panel" data-analysis-view="laminate validation">
+        <div class="panel-head"><h3>Material Qualification</h3><span class="panel-kicker">Toray / prepreg data gate</span></div>
+        <div id="materialQualification" class="material-qualification"></div>
+      </section>
+
       <section id="tracePanel" class="panel" data-analysis-view="structure laminate clearance validation">
         <div class="panel-head"><h3>Traceability</h3></div>
         <div id="trace" class="mono"></div>
@@ -276,6 +305,11 @@
           <div class="authority-card development-card"><span>Rev 5.3.9 E-K75</span><b>DEVELOPMENT</b><small>Engineering evaluation</small></div>
         </div>
         <div class="governance-warning">FEA, ply and failure results require validated material data and exact geometry provenance. Development results are not release authority.</div>
+      </section>
+
+      <section id="manufacturingEvidencePanel" class="panel" data-analysis-view="structure validation">
+        <div class="panel-head"><h3>Manufacturing / Validation State</h3><span class="panel-kicker">downstream evidence</span></div>
+        <div id="manufacturingValidationState" class="governance-readout"></div>
       </section>
 
       <section id="manufacturingPanel" class="panel bridge-panel" data-analysis-view="structure laminate clearance validation">
