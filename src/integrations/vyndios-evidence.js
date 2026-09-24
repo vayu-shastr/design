@@ -5,8 +5,8 @@ export function fingerprintEvidence(payload){
   for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
   return "fnv1a32-"+(h>>>0).toString(16).padStart(8,"0");
 }
-export function buildEvidencePacket({configurationId,revision,geometry,assembly,clearance,laminate,manufacturing,qc,validation,cfd,traceability,bom,mass}){
-  const payload={schema:"VYNDI_ENGINEERING_EVIDENCE_V1",configurationId,revision,createdAt:new Date().toISOString(),geometry,assembly,clearance,laminate,manufacturing,qc,validation,cfd,traceability,bom,mass};
+export function buildEvidencePacket({configurationId,revision,geometry,assembly,clearance,laminate,manufacturing,qc,validation,cfd,traceability,bom,mass,readiness}){
+  const payload={schema:"VYNDI_ENGINEERING_EVIDENCE_V1",configurationId,revision,createdAt:new Date().toISOString(),geometry,assembly,clearance,laminate,manufacturing,qc,validation,cfd,traceability,bom,mass,readiness};
   return {...payload,fingerprint:fingerprintEvidence(payload),releaseAuthority:"HUMAN_APPROVAL_REQUIRED"};
 }
 export class VyndiOsEvidenceClient{
