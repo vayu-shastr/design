@@ -25,6 +25,7 @@ const state=createState();
 let size="M";
 let authorityRevision="5.3.9 E-K75";
 let resultPayload=null;
+const resultRegistry=new Map();
 let stepLoaded=false;
 let compareA=null;
 let compareB=null;
@@ -65,6 +66,77 @@ function pct(v){return v==null?"n/a":`${v>=0?"+":""}${v.toFixed(1)}%`;}
 function sci(v){return Number(v).toExponential(3);}
 function familyLabel(f){
   return f==="KAMM_NACA"?"Kamm-tail / NACA":f==="ELLIPSE"?"Ellipse":"Superellipse";
+}
+
+function resultFieldKey(field){
+  const raw=String(field||"").toLowerCase().replaceAll("-","_");
+  if(raw.includes("sigma1")||raw.includes("σ1"))return "sigma1";
+  if(raw.includes("sigma2")||raw.includes("σ2"))return "sigma2";
+  if(raw.includes("tau12")||raw.includes("τ12")||raw.includes("shear"))return "tau12";
+  if(raw.includes("tsai")||raw.includes("failure")||raw.includes("_fi"))return "failure";
+  if(raw.includes("disp"))return "displacement";
+  if(raw.includes("stiff"))return "stiffness";
+  if(raw.includes("von_mises")||raw.includes("mises"))return "von_mises";
+  return raw||"scalar";
+}
+
+function validateResultLineage(payload){
+  if(!payload||typeof payload!=="object")throw new Error("result JSON must be an object");
+  if(!payload.field)throw new Error("result field is required");
+  const source=payload.source;
+  if(!source||typeof source!=="object")throw new Error("result source lineage is required");
+  const required=["configuration","geometry_fingerprint","mesh_fingerprint","load_case"];
+  const key=resultFieldKey(payload.field);
+  if(["sigma1","sigma2","tau12","failure","stiffness","von_mises"].includes(key))required.push("material_revision");
+  const missing=required.filter(k=>!String(source[k]??"").trim());
+  if(missing.length)throw new Error("result lineage missing: "+missing.join(", "));
+  if(source.configuration!==baseline.configuration_id)throw new Error(`configuration mismatch: result ${source.configuration} vs workbench ${baseline.configuration_id}`);
+  if(!Array.isArray(payload.meshes)||!payload.meshes.length)throw new Error("result meshes array is required");
+  return {key,source};
+}
+
+function setResultLegend(result,payload,fileName=""){
+  const legend=$("resultLegend");
+  if(!legend)return;
+  const min=Number(result.min),max=Number(result.max),range=max-min;
+  const value=t=>Number.isFinite(min)&&Number.isFinite(max)?(min+range*t):null;
+  legend.hidden=false;
+  $("resultLegendTitle").textContent=String(payload.field||"SCALAR FIELD").replaceAll("_"," ").toUpperCase();
+  $("resultLegendLoadCase").textContent=payload.source?.load_case||"Load case —";
+  $("resultLegendMax").textContent=Number.isFinite(max)?max.toPrecision(5):"—";
+  $("resultLegendQ3").textContent=value(.75)?.toPrecision(4)??"—";
+  $("resultLegendMid").textContent=value(.5)?.toPrecision(4)??"—";
+  $("resultLegendQ1").textContent=value(.25)?.toPrecision(4)??"—";
+  $("resultLegendMin").textContent=Number.isFinite(min)?min.toPrecision(5):"—";
+  $("resultLegendSource").textContent=fileName||"Validated solver result";
+  if($("viewportModeLabel"))$("viewportModeLabel").textContent="FEA / scalar result";
+}
+
+function clearResultLegend(){
+  if($("resultLegend"))$("resultLegend").hidden=true;
+  if($("viewportModeLabel"))$("viewportModeLabel").textContent="Engineering geometry";
+}
+
+function markResultStages(payload,evidence){
+  const key=resultFieldKey(payload.field);
+  markSolved(state,"fea",evidence);
+  if(["sigma1","sigma2","tau12","failure"].includes(key))markSolved(state,"plyStress",evidence);
+  if(key==="failure")markSolved(state,"failure",evidence);
+}
+
+function applyResultPayload(payload,fileName,{store=true}={}){
+  const lineage=validateResultLineage(payload);
+  viewer.resetMaterial();
+  const result=viewer.applyScalarField(payload);
+  if(result.applied<1)throw new Error("result did not match any STEP mesh vertices");
+  viewer.setResultMode(true);
+  viewer.setView("SIDE");
+  resultPayload=payload;
+  const evidence={file:fileName||"loaded result",field:result.field,min:result.min,max:result.max,source:payload.source};
+  markResultStages(payload,evidence);
+  if(store)resultRegistry.set(lineage.key,{payload,fileName,result});
+  setResultLegend(result,payload,fileName);
+  return {result,key:lineage.key};
 }
 
 function seedControls(){
@@ -804,28 +876,22 @@ function renderDashboardCompanion(){
   }
 
   const tiles=[...document.querySelectorAll(".result-tile")];
+  const activeKey=resultPayload?resultFieldKey(resultPayload.field):null;
   for(const tile of tiles){
     const glyph=tile.querySelector(".mini-frame-glyph");
     if(glyph)glyph.innerHTML=miniFrameSvg(latestPreview,{wire:glyph.classList.contains("wire")});
     const span=tile.querySelector("span"),small=tile.querySelector("small");
     if(!span||!small)continue;
-    span.textContent="NO DATA";
-    small.textContent="Load validated solver result JSON";
-    tile.classList.remove("result-loaded");
-  }
-  if(resultPayload&&tiles.length){
-    const raw=String(resultPayload.field||"").toLowerCase();
-    const alias=raw.includes("sigma1")||raw.includes("σ1")?"sigma1":
-      raw.includes("sigma2")||raw.includes("σ2")?"sigma2":
-      raw.includes("tau12")||raw.includes("τ12")?"tau12":
-      raw.includes("tsai")||raw.includes("failure")?"failure":
-      raw.includes("disp")?"displacement":
-      raw.includes("stiff")?"stiffness":"sigma1";
-    const tile=document.querySelector(`.result-tile[data-result="${alias}"]`)||tiles[0];
-    const span=tile.querySelector("span"),small=tile.querySelector("small");
-    if(span)span.textContent=(resultPayload.field||"SCALAR").toUpperCase();
-    if(small)small.textContent="Validated field mapped to matching STEP";
-    tile.classList.add("result-loaded");
+    const slot=resultRegistry.get(tile.dataset.result);
+    tile.classList.toggle("result-loaded",Boolean(slot));
+    tile.classList.toggle("result-active",Boolean(slot)&&tile.dataset.result===activeKey);
+    if(slot){
+      span.textContent=`${Number(slot.result.min).toPrecision(3)} → ${Number(slot.result.max).toPrecision(3)}`;
+      small.textContent=slot.payload.source?.load_case||"Validated result loaded";
+    }else{
+      span.textContent="NO DATA";
+      small.textContent="Load validated solver result JSON";
+    }
   }
 
   const req=document.getElementById("plyRequirementRows");
@@ -1077,12 +1143,13 @@ $("resultFile").addEventListener("change",async e=>{
     e.target.value="";return;
   }
   try{
-    resultPayload=JSON.parse(await f.text());
-    const r=viewer.applyScalarField(resultPayload);
-    markSolved(state,"failure",{file:f.name,field:r.field,min:r.min,max:r.max});
+    const payload=JSON.parse(await f.text());
+    const {result,key}=applyResultPayload(payload,f.name,{store:true});
     $("resultStatus").className="ok";
-    $("resultStatus").textContent=`${r.field.toUpperCase()} mapped to ${r.applied} mesh(es); range ${r.min} … ${r.max}`;
+    $("resultStatus").textContent=`${result.field.toUpperCase()} · ${payload.source.load_case} · mapped to ${result.applied} mesh(es); range ${result.min} … ${result.max}`;
+    setAnalysisView("structure");
     render();
+    document.querySelector(`.result-tile[data-result="${key}"]`)?.scrollIntoView({behavior:"smooth",block:"nearest"});
   }catch(err){
     $("resultStatus").className="warning";
     $("resultStatus").textContent="Result load blocked: "+err.message;
@@ -1090,9 +1157,16 @@ $("resultFile").addEventListener("change",async e=>{
 });
 
 $("resetField").addEventListener("click",()=>{
-  viewer.resetMaterial();resultPayload=null;
+  viewer.resetMaterial();
+  viewer.setResultMode(false);
+  resultPayload=null;
+  clearResultLegend();
+  updateVisualPreview();
+  viewer.setView("SIDE");
   $("resultStatus").className="warning";
-  $("resultStatus").textContent="UNSOLVED — load solver/ply result data.";
+  $("resultStatus").textContent=resultRegistry.size
+    ?`Result display reset. ${resultRegistry.size} validated field(s) remain available in the analysis cards.`
+    :"UNSOLVED — load solver/ply result data.";
   render();
 });
 
@@ -1139,6 +1213,19 @@ function syncMemberSelection(id){
   }
   activeFrameMember=FRAME_MEMBER_LIBRARY[next]?next:"DOWN_TUBE";
   loadMemberIntoEditor(activeFrameMember);
+  document.querySelectorAll(".result-tile").forEach(tile=>tile.addEventListener("click",()=>{
+    const slot=resultRegistry.get(tile.dataset.result);
+    if(!slot)return;
+    try{
+      const {result}=applyResultPayload(slot.payload,slot.fileName,{store:false});
+      $("resultStatus").className="ok";
+      $("resultStatus").textContent=`${result.field.toUpperCase()} · ${slot.payload.source.load_case} · active stress/result map`;
+      render();
+    }catch(err){
+      $("resultStatus").className="warning";
+      $("resultStatus").textContent="Stored result blocked: "+err.message;
+    }
+  }));
   document.querySelectorAll(".member-tab").forEach(btn=>{
     btn.classList.toggle("active",canonicalMemberId(btn.dataset.member)===activeFrameMember);
   });
