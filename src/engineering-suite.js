@@ -250,13 +250,13 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       const mass=massState(),packet=buildEvidencePacket({
         configurationId:getConfigurationId(),revision:getRevision(),geometry:snapshot(),
         assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook)},
-        manufacturing,qc,validation,cfd:cfdResult,traceability:trace,bom,mass
+        manufacturing,qc,validation,cfd:cfdResult,traceability:trace,bom,mass,readiness:readiness()
       });
       download("VYNDI_engineering_evidence.json",JSON.stringify(packet,null,2));
     });
     $("suitePushEvidence")?.addEventListener("click",async()=>{
       try{
-        const mass=massState(),packet=buildEvidencePacket({configurationId:getConfigurationId(),revision:getRevision(),geometry:snapshot(),assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook)},manufacturing,qc,validation,cfd:cfdResult,traceability:trace,bom,mass});
+        const mass=massState(),packet=buildEvidencePacket({configurationId:getConfigurationId(),revision:getRevision(),geometry:snapshot(),assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook)},manufacturing,qc,validation,cfd:cfdResult,traceability:trace,bom,mass,readiness:readiness()});
         const client=new VyndiOsEvidenceClient({baseUrl:text("suiteVyndiUrl"),token:text("suiteVyndiToken")});
         $("suiteEvidenceOut").textContent=JSON.stringify(await client.push(packet),null,2);
       }catch(e){$("suiteEvidenceOut").textContent="Evidence push gated: "+e.message;}
