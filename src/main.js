@@ -55,6 +55,11 @@ const viewer=new StepViewer($("viewport"),{
 });
 
 function currentSize(){return baseline.sizes[size];}
+function syncQuickChoices(){
+  document.querySelectorAll("[data-quick-size]").forEach(btn=>btn.classList.toggle("active",btn.dataset.quickSize===size));
+  const tyre=Number($("tyreW")?.value||35);
+  document.querySelectorAll("[data-quick-tyre]").forEach(btn=>btn.classList.toggle("active",Number(btn.dataset.quickTyre)===tyre));
+}
 function approx(a,b,tol=.001){return Math.abs(Number(a)-Number(b))<=tol;}
 function pct(v){return v==null?"n/a":`${v>=0?"+":""}${v.toFixed(1)}%`;}
 function sci(v){return Number(v).toExponential(3);}
@@ -98,6 +103,7 @@ function loadSize(s){
   $("profilePreset").value="";
   loadMemberIntoEditor(activeFrameMember);
   updateFamilyVisibility();
+  syncQuickChoices();
   geometryChanged("size/baseline reset",{captureMember:false});
 }
 
@@ -717,27 +723,51 @@ function renderPreviewBadge(){
 }
 
 function renderDashboardCompanion(){
+  const i=inputs(),g=currentSize(),d=derivedGeometry(i);
+  const key=document.getElementById("dashboardKeyDimensions");
+  if(key){
+    const rows=[
+      ["Reach",g.reach.toFixed(0)+" mm"],
+      ["Stack",g.stack.toFixed(0)+" mm"],
+      ["Head Angle",i.headAngleDeg.toFixed(1)+"°"],
+      ["Seat Angle",g.sa.toFixed(1)+"°"],
+      ["BB Drop",i.bbDrop.toFixed(0)+" mm"],
+      ["Front Centre",d.frontCentre.toFixed(1)+" mm"],
+      ["Wheelbase",i.wheelbase.toFixed(1)+" mm"],
+      ["Trail",d.trail.toFixed(1)+" mm"],
+      ["Tyre","700 × "+i.tyre.inflatedWidth.toFixed(0)]
+    ];
+    key.innerHTML=rows.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join("");
+  }
+
   const el=document.getElementById("dashboardSectionSummary");
-  if(!el)return;
-  try{
-    const p=currentTubeProfile();
-    const wall=uniformWallEstimate(p,{
-      wallThicknessMm:inputs().profile.wallThicknessMm,
-      densityGcm3:inputs().profile.densityGcm3
-    });
-    el.textContent=
-      `${familyLabel(p.family)}\n`+
-      `Envelope  ${p.bounds.width.toFixed(2)} × ${p.bounds.height.toFixed(2)} mm\n`+
-      `Area      ${p.area.toFixed(1)} mm²\n`+
-      `Ix / Iy   ${sci(p.ix)} / ${sci(p.iy)} mm⁴\n`+
-      `Mass est. ${wall.massPerMetreG.toFixed(1)} g/m`;
-  }catch(err){
-    el.textContent="Section summary unavailable — "+err.message;
+  if(el){
+    try{
+      const p=currentTubeProfile();
+      const wall=uniformWallEstimate(p,{
+        wallThicknessMm:i.profile.wallThicknessMm,
+        densityGcm3:i.profile.densityGcm3
+      });
+      el.textContent=
+        `${familyLabel(p.family)}\n`+
+        `Envelope  ${p.bounds.width.toFixed(2)} × ${p.bounds.height.toFixed(2)} mm\n`+
+        `Area      ${p.area.toFixed(1)} mm²\n`+
+        `Ix        ${sci(p.ix)} mm⁴\n`+
+        `Iy        ${sci(p.iy)} mm⁴\n`+
+        `Mass est. ${wall.massPerMetreG.toFixed(1)} g/m`;
+      const canvas=document.getElementById("dashboardSectionCanvas");
+      if(canvas){
+        const ctx=canvas.getContext("2d");
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        drawProfile(ctx,p,p.bounds,{stroke:"#7edcff",lineWidth:2,fill:"rgba(74,178,221,.12)"});
+      }
+    }catch(err){
+      el.textContent="Section summary unavailable — "+err.message;
+    }
   }
 
   const clearance=document.getElementById("clearanceAnalysis");
   if(clearance){
-    const i=inputs();
     clearance.textContent=
       `HEAD ANGLE      ${i.headAngleDeg.toFixed(1)}°\n`+
       `FORK OFFSET     ${i.forkOffset.toFixed(1)} mm\n`+
@@ -749,19 +779,48 @@ function renderDashboardCompanion(){
 
   const tiles=[...document.querySelectorAll(".result-tile")];
   for(const tile of tiles){
-    const span=tile.querySelector("span");
-    const small=tile.querySelector("small");
+    const span=tile.querySelector("span"),small=tile.querySelector("small");
     if(!span||!small)continue;
     span.textContent="NO DATA";
     small.textContent="Load validated solver result JSON";
+    tile.classList.remove("result-loaded");
   }
   if(resultPayload&&tiles.length){
-    const first=tiles[0];
-    const span=first.querySelector("span");
-    const small=first.querySelector("small");
+    const raw=String(resultPayload.field||"").toLowerCase();
+    const alias=raw.includes("sigma1")||raw.includes("σ1")?"sigma1":
+      raw.includes("sigma2")||raw.includes("σ2")?"sigma2":
+      raw.includes("tau12")||raw.includes("τ12")?"tau12":
+      raw.includes("tsai")||raw.includes("failure")?"failure":
+      raw.includes("disp")?"displacement":
+      raw.includes("stiff")?"stiffness":"sigma1";
+    const tile=document.querySelector(`.result-tile[data-result="${alias}"]`)||tiles[0];
+    const span=tile.querySelector("span"),small=tile.querySelector("small");
     if(span)span.textContent=(resultPayload.field||"SCALAR").toUpperCase();
-    if(small)small.textContent="Validated field loaded into STEP mesh";
+    if(small)small.textContent="Validated field mapped to matching STEP";
+    tile.classList.add("result-loaded");
   }
+
+  const req=document.getElementById("plyRequirementRows");
+  if(req){
+    const suite=engineeringSuite?.getState?.();
+    const analysis=suite?.laminateAnalysis;
+    const regions=[
+      "Head Tube (Upper)","Head Tube (Lower)","Down Tube","Top Tube","Seat Tube",
+      "BB Junction","Chainstays","Seatstays","Dropout Area","Fork (Crown)","Fork (Blades)"
+    ];
+    const basePly=suite?.plyBook?.plies?.length?String(suite.plyBook.plies.length)+" explicit plies":"—";
+    req.innerHTML=regions.map(region=>{
+      const analysisLabel=analysis?.governing&&region==="Down Tube"
+        ?`FI ${Number(analysis.governing.failure?.FI).toFixed(3)}`
+        :"—";
+      const status=analysis?.governing&&region==="Down Tube"
+        ?(analysis.status==="PASS"?"BASE / REVIEW":"REINFORCE / REVIEW")
+        :"UNSOLVED";
+      return `<div class="ply-grid"><span>${region}</span><span>${basePly}</span><span>${analysisLabel}</span><span class="ply-status ${status==="UNSOLVED"?"pending":analysis?.status==="PASS"?"base":"reinforce"}">${status}</span></div>`;
+    }).join("");
+  }
+
+  syncQuickChoices();
 }
 
 function render(){
@@ -939,6 +998,7 @@ function registerStepReference(fileName,r,{bundled=false}={}){
   const looksLikeFrameset=/(frameset|frame.*fork|visual.*frame)/i.test(fileName);
   const sizeMatches=!r.size||r.size===size;
   if(isBaselineVariant()&&looksLikeEk75&&looksLikeFrameset&&sizeMatches){
+    viewer.setReferenceMode("PRIMARY");
     markSolved(state,"cad",{
       file:fileName,
       size:r.size,
@@ -949,6 +1009,7 @@ function registerStepReference(fileName,r,{bundled=false}={}){
       at:new Date().toISOString()
     });
   }else{
+    viewer.setReferenceMode("GHOST");
     const reason=!looksLikeEk75||!looksLikeFrameset
       ?"STEP filename is not identified as the E-K75 frame/fork/seatpost frameset"
       :!sizeMatches
@@ -1101,6 +1162,21 @@ function setupDashboardShell(){
   });
   document.querySelectorAll(".analysis-tab").forEach(btn=>{
     btn.addEventListener("click",()=>setAnalysisView(btn.dataset.panel));
+  });
+  document.querySelectorAll("[data-quick-size]").forEach(btn=>btn.addEventListener("click",()=>loadSize(btn.dataset.quickSize)));
+  document.querySelectorAll("[data-quick-tyre]").forEach(btn=>btn.addEventListener("click",()=>{
+    const value=Number(btn.dataset.quickTyre);
+    $("tyreW").value=value;
+    $("tyreH").value=value;
+    geometryChanged("tyre quick select "+value);
+    syncQuickChoices();
+  }));
+  $("dashboardRunFea")?.addEventListener("click",()=>{
+    const selected=$("dashboardLoadCase")?.value||"Selected load case";
+    setAnalysisView("structure");
+    focusPanel("engineeringSuitePanel");
+    const out=$("suiteSimOut");
+    if(out)out.textContent=`${selected} selected. Prepare/run through the governed Simcenter bridge; no synthetic solver result will be generated.`;
   });
   document.querySelectorAll(".member-tab").forEach(btn=>{
     btn.addEventListener("click",()=>{
