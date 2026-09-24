@@ -7,9 +7,31 @@ For this application **VELOXIS Rev 5.3.9 Candidate E-K75 is datum zero**. The sh
 The VEDM repository currently still records Rev 5.3.8 as formal controlling geometry and Rev 5.3.9 as development. This workbench does not rewrite or erase that history. It records the user's 19 Sep 2026 directive as the workbench baseline decision while keeping source provenance visible.
 
 ## State chain
-GEOMETRY → CAD → CLEARANCE → MESH → FEA → PLY STRESS → FAILURE → LAMINATE.
+GEOMETRY → CAD → CLEARANCE → MESH → FEA → PLY STRESS → FAILURE → LAMINATE → MANUFACTURING → VALIDATION.
 
-Any upstream edit marks all downstream evidence STALE. A coloured stress/failure plot must never survive a geometry change as though it were still valid.
+Any upstream edit marks all downstream evidence STALE. A coloured stress/failure plot, manufacturing disposition, or validation state must never survive a geometry change as though it were still valid.
+
+## Integrated engineering suite
+
+The workbench software-side scope now includes:
+
+1. parametric component assembly envelopes;
+2. shape-aware interference screening with controlled-CAD closure gates;
+3. 3D steered-wheel toe-overlap sweep;
+4. editable Ply Book;
+5. CAD ↔ FEA ↔ ply/test trace graph;
+6. localhost Siemens/NX/Simcenter bridge contract;
+7. governed CFD case/result contract;
+8. manufacturing process plan;
+9. QC/NDT execution register;
+10. physical validation matrix and FEA/test correlation structure;
+11. ply-area/density frame-mass model;
+12. component/BOM mass roll-up;
+13. imported revision snapshot diff with 3D ghost overlay;
+14. immutable VYNDI OS engineering-evidence synchronization;
+15. evidence-completeness / release-readiness review gate.
+
+The software may prepare, ingest, compare and trace engineering evidence. It must not invent native solver results, supplier properties, NDT outcomes or physical-test results. Production release remains a human-controlled decision.
 
 ## Composite rules
 - CLT requires complete orthotropic stiffness data.
