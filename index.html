@@ -384,6 +384,7 @@
           <div class="suite-form-grid">
             <label>Mfg stage <select id="suiteMfgStage"></select></label>
             <label>Status <select id="suiteMfgStatus"><option>OPEN</option><option>PASS</option><option>FAIL</option><option>APPROVED</option></select></label>
+            <label>Evidence ref <input id="suiteMfgEvidence" placeholder="controlled work instruction / record"></label>
           </div>
           <button id="suiteSetMfg" class="wide-button">Update manufacturing stage</button>
           <div class="suite-form-grid">
@@ -392,11 +393,13 @@
             <label>NDT method <select id="suiteNdtMethod"></select></label>
             <label>Criterion <input id="suiteInspectionCriterion" value="Controlled criterion required"></label>
             <label>Result <select id="suiteInspectionResult"><option>NOT_RUN</option><option>PASS</option><option>FAIL</option><option>NCR_ACCEPTED</option></select></label>
+            <label>Evidence ref <input id="suiteInspectionEvidence" placeholder="NDT report / image / NCR"></label>
           </div>
           <button id="suiteAddInspection" class="wide-button">Add QC/NDT record</button>
           <div class="suite-form-grid">
             <label>Validation case <select id="suiteValidationCase"></select></label>
             <label>Status <select id="suiteValidationStatus"><option>NOT_RUN</option><option>PASS</option><option>FAIL</option><option>WAIVED_WITH_AUTHORITY</option></select></label>
+            <label>Evidence ref <input id="suiteValidationEvidence" placeholder="test report / waiver authority"></label>
           </div>
           <button id="suiteSetValidation" class="wide-button">Update validation case</button>
           <div id="suiteMfgSummary" class="suite-box"></div>
