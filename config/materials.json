@@ -28,6 +28,18 @@
       "cltReady":true,"failureReady":false,"status":"CONTROLLED_COMPLETE_FOR_STIFFNESS_FAILURE_INCOMPLETE"
     }
   },
+  "supplier_authorities":{
+    "toray_datasheets":{
+      "url":"https://www.toraytac.com/resources/datasheets",
+      "purpose":"Commercial material-system identification and published supplier-property evidence",
+      "rule":"Material cards must cite the exact applicable Toray datasheet/reference before supplier validation."
+    },
+    "toray_calculators":{
+      "url":"https://www.toraytac.com/resources/Calculators",
+      "purpose":"Supplier calculator support for cured-ply thickness, tooling and process validation",
+      "rule":"Calculator results are supporting evidence only and must remain traceable to the selected Toray datasheet/material system."
+    }
+  },
   "blocked_families":{
     "2500":"Selected 2500-family rows remain incomplete for full orthotropic CLT.",
     "3900_P2362W19L":"nu12 missing in current controlled source.",
