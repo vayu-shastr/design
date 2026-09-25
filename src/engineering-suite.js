@@ -16,6 +16,7 @@ import {releaseReadiness} from "./engines/release-readiness.js";
 import {analyseLaminate} from "./engines/laminate.js";
 import controlledMaterials from "../config/materials.json";
 import {qualifyMaterialCard,qualifyMaterialSet} from "./engines/material-qualification.js";
+import {createTorayMaterialImportBundle} from "./integrations/toray-material-adapter.js";
 import {EVIDENCE_DOMAINS,createEvidenceRegistry,addEvidence,evidenceCoverage} from "./engines/evidence-registry.js";
 import {exportWorkspaceState,importWorkspaceState} from "./engines/workspace-state.js";
 import {assessWorkstreamClosure} from "./engines/workstream-closure.js";
@@ -355,7 +356,11 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     $("suiteMaterialFile")?.addEventListener("change",async e=>{
       const f=e.target.files?.[0];if(!f)return;
       try{
-        const payload=JSON.parse(await f.text()),cards=payload.cards||payload.materials||payload;
+        const payload=JSON.parse(await f.text());
+        const normalizedPayload=payload?.schema==="VYNDI_TORAY_MATERIAL_SOURCE_V1"
+          ?createTorayMaterialImportBundle(payload.materialId,payload.record||{})
+          :payload;
+        const cards=normalizedPayload.cards||normalizedPayload.materials||normalizedPayload;
         if(!cards||typeof cards!=="object"||Array.isArray(cards))throw new Error("material JSON must contain a cards object");
         materialCards={...materialCards,...cards};
         $("suiteMaterialOptions").innerHTML=Object.entries(materialCards).map(([id,card])=>`<option value="${id}">${card.label||id}</option>`).join("");
