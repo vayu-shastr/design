@@ -88,3 +88,14 @@ export const TORAY_MATERIAL_AUTHORITIES = Object.freeze({
   datasheets: TORAY_DATASHEET_AUTHORITY,
   calculators: "https://www.toraytac.com/resources/Calculators",
 });
+
+export function createTorayMaterialImportBundle(id, record) {
+  const materialId = requireText(id, "Material card ID");
+  const normalized = normalizeTorayMaterialRecord(record);
+  return {
+    schema: "VYNDI_TORAY_MATERIAL_IMPORT_V1",
+    source: "Toray Advanced Composites",
+    generatedFrom: normalized.provenance,
+    cards: { [materialId]: toCalculatorMaterialCard(normalized) },
+  };
+}
