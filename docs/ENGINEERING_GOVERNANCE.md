@@ -50,3 +50,13 @@ The current Fusion add-in exposes:
 - export_step
 
 Vite proxies /vayu-bridge to 127.0.0.1:8792 so browser CORS does not weaken the local bridge. The bearer token is entered at runtime and is not committed to Git.
+
+
+## Toray supplier-material authority
+
+The workbench recognises the following Toray Advanced Composites manufacturer sources:
+
+- Datasheets: `https://www.toraytac.com/resources/datasheets`
+- Calculators: `https://www.toraytac.com/resources/Calculators`
+
+The datasheet source is the preferred authority for commercial prepreg/material-system identity and published supplier properties. Calculator outputs are supporting engineering evidence only; they shall be traceable to the selected material datasheet/reference and shall not be treated as a substitute for laminate allowables, FEA/test correlation, coupon/subcomponent validation, or production release.
