@@ -38,6 +38,20 @@
     {
       "library_source": "VELOXIS_R539_EK75_ONE_CLICK_FINAL.py",
       "role": "E-K75 candidate definition and Fusion bridge commands"
+    },
+    {
+      "external_url": "https://www.toraytac.com/resources/datasheets",
+      "role": "Toray Advanced Composites manufacturer datasheet authority for commercial prepreg/material-system identification and published supplier properties",
+      "authority_class": "manufacturer",
+      "domain": "carbon-materials",
+      "policy": "curated supplier source; does not constitute VAYU production allowables"
+    },
+    {
+      "external_url": "https://www.toraytac.com/resources/Calculators",
+      "role": "Toray Advanced Composites engineering calculators for cured-ply thickness, tooling dimensional compensation, tooling material quantity and RAVEN process modelling",
+      "authority_class": "manufacturer",
+      "domain": "carbon-materials",
+      "policy": "validation/support tool; calculator output must be traceable to a selected Toray datasheet/material reference"
     }
   ],
   "governance_note": "Rev 5.3.9 E-K75 is the workbench active development baseline by owner engineering directive. VEDM supersession records are preserved through controlled change; this does not constitute production release. VYNDI OS may consume status/evidence but is not the engineering design authority.",
