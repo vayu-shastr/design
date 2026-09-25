@@ -1,96 +1,48 @@
 {
-  "units": {
-    "modulus": "MPa",
-    "strength": "MPa",
-    "thickness": "mm"
-  },
-  "source": "VEDM Offline_View/Calculators/CAL-CMP-001/materials.js",
-  "rule": "Missing values remain missing. No silent substitution.",
-  "cards": {
-    "TC750_T700S12K_TWILL_120": {
-      "label": "Toray TC750 T700S 12K 380 gsm 2x2 Twill 120C",
-      "E1": 64500,
-      "E2": 63800,
-      "v12": 0.04,
-      "G12": 4690,
-      "thickness": 0.364,
-      "Xt": 1064,
-      "Xc": 792,
-      "Yt": 1027,
-      "Yc": 775,
-      "S": null,
-      "F12": null,
-      "cltReady": true,
-      "failureReady": false,
-      "status": "CONTROLLED_COMPLETE_FOR_STIFFNESS_FAILURE_INCOMPLETE"
+  "units":{"modulus":"MPa","strength":"MPa","thickness":"mm"},
+  "source":"VEDM Offline_View/Calculators/CAL-CMP-001/materials.js",
+  "rule":"Missing values remain missing. No silent substitution.",
+  "cards":{
+    "TC750_T700S12K_TWILL_120":{
+      "label":"Toray TC750 T700S 12K 380 gsm 2x2 Twill 120C",
+      "E1":64500,"E2":63800,"v12":0.04,"G12":4690,"thickness":0.364,
+      "Xt":1064,"Xc":792,"Yt":1027,"Yc":775,"S":null,"F12":null,
+      "cltReady":true,"failureReady":false,"status":"CONTROLLED_COMPLETE_FOR_STIFFNESS_FAILURE_INCOMPLETE"
     },
-    "TC750_T700S12K_TWILL_135": {
-      "label": "Toray TC750 T700S 12K 380 gsm 2x2 Twill 135C",
-      "E1": 69000,
-      "E2": 69000,
-      "v12": 0.04,
-      "G12": 4720,
-      "thickness": 0.361,
-      "Xt": 1051,
-      "Xc": 756,
-      "Yt": 955,
-      "Yc": 754,
-      "S": null,
-      "F12": null,
-      "cltReady": true,
-      "failureReady": false,
-      "status": "CONTROLLED_COMPLETE_FOR_STIFFNESS_FAILURE_INCOMPLETE"
+    "TC750_T700S12K_TWILL_135":{
+      "label":"Toray TC750 T700S 12K 380 gsm 2x2 Twill 135C",
+      "E1":69000,"E2":69000,"v12":0.04,"G12":4720,"thickness":0.361,
+      "Xt":1051,"Xc":756,"Yt":955,"Yc":754,"S":null,"F12":null,
+      "cltReady":true,"failureReady":false,"status":"CONTROLLED_COMPLETE_FOR_STIFFNESS_FAILURE_INCOMPLETE"
     },
-    "TC750_FT300B3K_TWILL_120": {
-      "label": "Toray TC750 FT300B 3K 199 gsm 2x2 Twill 120C",
-      "E1": 59000,
-      "E2": 57400,
-      "v12": 0.06,
-      "G12": 4340,
-      "thickness": 0.211,
-      "Xt": 589,
-      "Xc": 819,
-      "Yt": 603,
-      "Yc": 791,
-      "S": null,
-      "F12": null,
-      "cltReady": true,
-      "failureReady": false,
-      "status": "CONTROLLED_COMPLETE_FOR_STIFFNESS_FAILURE_INCOMPLETE"
+    "TC750_FT300B3K_TWILL_120":{
+      "label":"Toray TC750 FT300B 3K 199 gsm 2x2 Twill 120C",
+      "E1":59000,"E2":57400,"v12":0.06,"G12":4340,"thickness":0.211,
+      "Xt":589,"Xc":819,"Yt":603,"Yc":791,"S":null,"F12":null,
+      "cltReady":true,"failureReady":false,"status":"CONTROLLED_COMPLETE_FOR_STIFFNESS_FAILURE_INCOMPLETE"
     },
-    "TC750_FT300B3K_TWILL_135": {
-      "label": "Toray TC750 FT300B 3K 199 gsm 2x2 Twill 135C",
-      "E1": 60100,
-      "E2": 60400,
-      "v12": 0.03,
-      "G12": 4200,
-      "thickness": 0.207,
-      "Xt": 599,
-      "Xc": 774,
-      "Yt": 544,
-      "Yc": 752,
-      "S": null,
-      "F12": null,
-      "cltReady": true,
-      "failureReady": false,
-      "status": "CONTROLLED_COMPLETE_FOR_STIFFNESS_FAILURE_INCOMPLETE"
+    "TC750_FT300B3K_TWILL_135":{
+      "label":"Toray TC750 FT300B 3K 199 gsm 2x2 Twill 135C",
+      "E1":60100,"E2":60400,"v12":0.03,"G12":4200,"thickness":0.207,
+      "Xt":599,"Xc":774,"Yt":544,"Yc":752,"S":null,"F12":null,
+      "cltReady":true,"failureReady":false,"status":"CONTROLLED_COMPLETE_FOR_STIFFNESS_FAILURE_INCOMPLETE"
     }
   },
-  "blocked_families": {
-    "2500": "Selected 2500-family rows remain incomplete for full orthotropic CLT.",
-    "3900_P2362W19L": "nu12 missing in current controlled source.",
-    "2500_or_3900_2x2_twill": "Exact configuration-specific product/property card not yet established."
-  },
-  "supplier_authorities": {
-    "toray_datasheets": {
-      "url": "https://www.toraytac.com/resources/datasheets",
-      "purpose": "Commercial material-system identification and published supplier-property evidence",
-      "rule": "Material cards must cite the exact applicable Toray datasheet/reference before supplier validation."
+  "supplier_authorities":{
+    "toray_datasheets":{
+      "url":"https://www.toraytac.com/resources/datasheets",
+      "purpose":"Commercial material-system identification and published supplier-property evidence",
+      "rule":"Material cards must cite the exact applicable Toray datasheet/reference before supplier validation."
     },
-    "toray_calculators": {
-      "url": "https://www.toraytac.com/resources/Calculators",
-      "purpose": "Supplier calculator support for cured-ply thickness, tooling and process validation",
-      "rule": "Calculator results are supporting evidence only and must remain traceable to the selected Toray datasheet/material system."
+    "toray_calculators":{
+      "url":"https://www.toraytac.com/resources/Calculators",
+      "purpose":"Supplier calculator support for cured-ply thickness, tooling and process validation",
+      "rule":"Calculator results are supporting evidence only and must remain traceable to the selected Toray datasheet/material system."
     }
+  },
+  "blocked_families":{
+    "2500":"Selected 2500-family rows remain incomplete for full orthotropic CLT.",
+    "3900_P2362W19L":"nu12 missing in current controlled source.",
+    "2500_or_3900_2x2_twill":"Exact configuration-specific product/property card not yet established."
   }
 }
