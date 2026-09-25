@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   normalizeTorayMaterialRecord,
   toCalculatorMaterialCard,
+  createTorayMaterialImportBundle,
 } from "../src/integrations/toray-material-adapter.js";
 import { validateMaterial } from "../src/engines/clt.js";
 import { strengthGate } from "../src/engines/failure.js";
@@ -82,4 +83,12 @@ test("rejects untraceable or non-Toray datasheet provenance", () => {
     () => normalizeTorayMaterialRecord({ ...base, datasheetRef: "" }),
     /datasheet reference/i,
   );
+});
+
+test("creates a material JSON bundle accepted by the existing workbench importer", () => {
+  const bundle = createTorayMaterialImportBundle("TORAY_TC750_T700S_380", base);
+  assert.equal(bundle.schema, "VYNDI_TORAY_MATERIAL_IMPORT_V1");
+  assert.equal(bundle.cards.TORAY_TC750_T700S_380.E1, 64500);
+  assert.equal(bundle.cards.TORAY_TC750_T700S_380.thickness, 0.364);
+  assert.equal(bundle.cards.TORAY_TC750_T700S_380.provenance.datasheetRef, "TORAY_TC750_PDS_V1.0_2022/02/15");
 });
