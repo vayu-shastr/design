@@ -10,7 +10,7 @@ const readme=await readFile(new URL("../README.md",import.meta.url),"utf8");
 
 test("workbench uses approved Vayu/VYNDI identity and keeps legacy names only for traceability",()=>{
   assert.match(html,/Vāyú Shastr · VYNDI VAEA Engineering Workbench/);
-  assert.match(html,/\/brand\/vayu-official\.svg/);
+  assert.match(html,/\/brand\/vayu-primary-emblem\.png/);
   assert.match(html,/VĀYÚ SHASTR PVT LTD/);
   assert.match(readme,/Legacy `VELOXIS_\*` controlled filenames are retained/);
 });

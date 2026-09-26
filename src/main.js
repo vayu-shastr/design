@@ -21,6 +21,7 @@ import {computePreviewGeometry,EDITABLE_DATUMS} from "./engines/preview-geometry
 import {StepViewer} from "./viewer/step-viewer.js";
 import {VayuBridge} from "./integrations/bridge-client.js";
 import {initEngineeringSuite} from "./engineering-suite.js";
+import {initAnalysisStudio} from "./analysis-studio.js";
 
 const $=id=>document.getElementById(id);
 const state=createState();
@@ -41,6 +42,7 @@ let datumOverrides={};
 let loftError=null;
 let stepReferenceMeta=null;
 let engineeringSuite=null;
+let analysisStudio=null;
 const DEFAULT_STEP_ASSET=(import.meta.env.BASE_URL||"/")+"cad/VELOXIS_R539_EK75_M_R4_POLISHED_VISUAL_FRAMESET.step";
 
 const viewer=new StepViewer($("viewport"),{
@@ -93,6 +95,9 @@ function validateResultLineage(payload){
   const missing=required.filter(k=>!String(source[k]??"").trim());
   if(missing.length)throw new Error("result lineage missing: "+missing.join(", "));
   if(source.configuration!==baseline.configuration_id)throw new Error(`configuration mismatch: result ${source.configuration} vs workbench ${baseline.configuration_id}`);
+  if(state.cad.status!=="SOLVED"||!stepReferenceMeta?.geometryFingerprint)throw new Error("matching CAD must be loaded before a result field");
+  if(source.size!==size||source.cad_file!==stepReferenceMeta.fileName||source.geometry_fingerprint!==stepReferenceMeta.geometryFingerprint)
+    throw new Error("result size, STEP filename or SHA-256 does not match current CAD");
   if(!Array.isArray(payload.meshes)||!payload.meshes.length)throw new Error("result meshes array is required");
   return {key,source};
 }
@@ -130,7 +135,7 @@ function applyResultPayload(payload,fileName,{store=true}={}){
   const lineage=validateResultLineage(payload);
   viewer.resetMaterial();
   const result=viewer.applyScalarField(payload);
-  if(result.applied<1)throw new Error("result did not match any STEP mesh vertices");
+  if(result.applied!==payload.meshes.length)throw new Error("one or more scalar fields did not match the STEP mesh vertices");
   viewer.setResultMode(true);
   viewer.setView("SIDE");
   resultPayload=payload;
@@ -418,6 +423,11 @@ function geometryChanged(reason="geometry edited",{captureMember=false}={}){
   if(captureMember)captureActiveMemberDraft({dirty:true});
   invalidateFrom(state,"geometry",reason);
   resultPayload=null;
+  resultRegistry.clear();
+  analysisStudio?.clear();
+  viewer.resetMaterial();
+  viewer.setResultMode(false);
+  clearResultLegend();
   $("profilePreset").value="";
   $("resultStatus").className="warning";
   $("resultStatus").textContent="STALE / UNSOLVED — geometry changed; regenerate/re-solve before loading engineering results.";
@@ -1090,6 +1100,9 @@ document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("clic
 function registerStepReference(fileName,r,{bundled=false}={}){
   stepLoaded=true;
   stepReferenceMeta={...r,fileName,size:r.size||null,bundled};
+  resultPayload=null;
+  resultRegistry.clear();
+  analysisStudio?.clear("UNSOLVED · CAD source changed; import matching solver data again.");
   const assessment=assessCadAuthority({
     manifest:cadAuthorityManifest,
     size,
@@ -1349,6 +1362,11 @@ engineeringSuite=initEngineeringSuite({
     }
     render();
   }
+});
+analysisStudio=initAnalysisStudio({
+  getSource:()=>({configuration:baseline.configuration_id,size,cadFile:stepReferenceMeta?.fileName||null,cadSha256:stepReferenceMeta?.geometryFingerprint||null}),
+  getSuiteState:()=>engineeringSuite?.getState?.(),
+  getCadStatus:()=>state.cad.status
 });
 setupDashboardShell();
 seedControls();
