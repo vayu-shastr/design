@@ -1,5 +1,11 @@
 # VYNDI · VAEA Engineering Workbench
 
+## Offline Windows icon and Analysis Studio
+
+Build with `npm run package:offline`. Copy the controlled Size-M STEP into `public/cad/` before building if the offline package should auto-load it. Extract `offline-package` to a permanent folder on Windows and double-click **Install Desktop Icon.vbs** once. The installed **Vayu Engineering Workbench** desktop icon launches the local server and browser on the first free port between 8793 and 8803, or reuses the running workbench. Node.js or Python 3 must be installed; no PowerShell command needs to be entered. Reinstall the icon if the folder is moved.
+
+The full-screen **Analysis Studio** keeps the viewer uncluttered. Its FEA/CFD/NDT pages summarize existing integrated workstreams and outline the additional solver or inspection evidence needed. The Failure page reuses the workbench's existing Tsai–Wu and Hashin engines. It imports ply-local stresses (MPa), approved material strengths and F12, and shows the worst imported region, ply, element, failure indices, utilization gauge and adjustment direction. The import must match configuration, size, CAD filename and STEP SHA-256. A 0.80 index is a review target, and 1.00 is the model's initiation threshold; neither constitutes physical validation or an optimum. A 3D hotspot requires a verified solver mesh-to-STEP map.
+
 Private engineering workbench of **Vāyú Shastr Pvt Ltd** for the VYNDI carbon bicycle programme. The active frame geometry is **Rev 5.3.9 E-K75** and **Rev 5.4 FK75** is the preferred fork/front-end development freeze.
 
 - Active workbench development baseline: **Rev 5.4 FK75 — preferred VAEA fork/front-end development freeze**

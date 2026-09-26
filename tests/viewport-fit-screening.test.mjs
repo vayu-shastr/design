@@ -11,8 +11,8 @@ test("ghost STEP is excluded from camera fit",()=>{
   assert.match(viewer,/const referenceObjects=this\.referenceMode==="PRIMARY"\?this\.meshes:\[\]/);
 });
 
-test("side view uses tighter engineering framing",()=>{
-  assert.match(viewer,/span\*1\.16/);
+test("side view fits the actual viewport field of view",()=>{
+  assert.match(viewer,/fitDistance\(size\.x,size\.z,1\.06\)/);
 });
 
 test("intentional saddle-seatpost contact is not an interference failure",()=>{

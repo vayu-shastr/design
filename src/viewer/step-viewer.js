@@ -479,6 +479,8 @@ export class StepViewer{
     this.clearReference();
     const occt=await this.initOcct();
     const bytes=new Uint8Array(await file.arrayBuffer());
+    const digest=await crypto.subtle.digest("SHA-256",bytes);
+    const geometryFingerprint=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
     const result=occt.ReadStepFile(bytes,null);
     if(!result?.success)throw new Error("OpenCascade could not read STEP");
 
@@ -534,6 +536,7 @@ export class StepViewer{
     const sizeMatch=file.name.match(/(?:^|[_-])(XS|S|M|L|XL)(?:[_-]|\.)/i);
     this.stepMeta={
       fileName:file.name,
+      geometryFingerprint,
       size:sizeMatch?.[1]?.toUpperCase()||null,
       componentClasses:[...componentClasses],
       axisMap,
@@ -548,6 +551,7 @@ export class StepViewer{
     return {
       meshCount:this.meshes.length,
       fileName:file.name,
+      geometryFingerprint,
       size:this.stepMeta.size,
       componentClasses:this.stepMeta.componentClasses,
       axisConvention:"X fore/aft · Y transverse · Z up",
@@ -737,8 +741,12 @@ export class StepViewer{
     let applied=0;
     const all=fields.flatMap(x=>x.values||[]).filter(Number.isFinite);
     if(!all.length)throw new Error("Result JSON has no numeric mesh scalar values");
-    const min=Number.isFinite(payload.min)?payload.min:Math.min(...all);
-    const max=Number.isFinite(payload.max)?payload.max:Math.max(...all),den=max-min||1;
+    const min=Number.isFinite(payload.min)?payload.min:all.reduce((a,b)=>Math.min(a,b),Infinity);
+    const max=Number.isFinite(payload.max)?payload.max:all.reduce((a,b)=>Math.max(a,b),-Infinity),den=max-min||1;
+    if(max<min||fields.some(f=>{
+      const mesh=this.meshes.find(m=>m.userData.meshIndex===f.meshIndex);
+      return !mesh||!Array.isArray(f.values)||f.values.length!==mesh.geometry.getAttribute("position").count||f.values.some(v=>!Number.isFinite(v));
+    }))throw new Error("Scalar field does not match the loaded STEP meshes");
     for(const f of fields){
       const mesh=this.meshes.find(m=>m.userData.meshIndex===f.meshIndex);
       if(!mesh)continue;

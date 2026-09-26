@@ -9,7 +9,7 @@
 <body>
   <header class="app-header">
     <div class="brand-block">
-      <img class="vayu-logo" src="/brand/vayu-official.svg" alt="Vāyú Shastr Pvt Ltd">
+      <img class="vayu-logo" src="/brand/vayu-primary-emblem.png" alt="Vāyú Shastr Pvt Ltd">
       <div class="brand-divider"></div>
       <div>
         <div class="vayu-wordmark">VĀYÚ SHASTR PVT LTD</div>
@@ -22,6 +22,7 @@
       <div class="motto-sub">ENGINEERED FOR ENDURANCE</div>
     </div>
     <div class="header-right">
+      <button id="openAnalysisStudio" type="button" class="analysis-launch">ANALYSIS STUDIO ↗</button>
       <div class="authority-selector">
         <span>AUTHORITY VIEW</span>
         <select id="authorityRevision" aria-label="Engineering authority view">
@@ -545,5 +546,19 @@
       </section>
     </aside>
   </main>
+  <section id="analysisStudio" class="analysis-room" hidden aria-label="Engineering analysis studio">
+    <header class="room-header"><div><strong>VĀYÚ · Analysis Studio</strong><small>Controlled geometry · solver evidence · physical inspection</small></div><button id="closeAnalysisStudio" type="button">✕ CLOSE</button></header>
+    <nav class="room-nav" aria-label="Analysis disciplines"><button class="room-tab active" data-room="failure">FAILURE & HOTSPOTS</button><button class="room-tab" data-room="fea">FEA</button><button class="room-tab" data-room="cfd">CFD</button><button class="room-tab" data-room="ndt">NDT & VALIDATION</button></nav>
+    <div class="room-body">
+      <section data-room-panel="failure">
+        <div class="room-columns"><article class="room-card"><h2>Ply failure screening</h2><p>Use ply-local σ₁, σ₂, τ₁₂ and material-system strengths. This screen calls the workbench’s existing Tsai–Wu and 2D Hashin engines.</p><label class="file room-file">Import ply result JSON<input id="plyScreenFile" type="file" accept=".json"></label><button id="plyScreenTemplate" type="button">Download empty template</button><div id="plyScreenStatus" class="room-status" role="status">UNSOLVED · No matching solver ply results loaded.</div><p>Tsai–Wu requires a justified F12 coefficient. Hashin is a plane-stress initiation check. Neither index predicts fatigue life, delamination or physical certification.</p></article>
+          <article class="room-card"><h2>Governing utilization</h2><div id="plyGaugeValue" class="room-gauge-value">—</div><div class="room-gauge-track" role="img" aria-label="Failure index utilization"><span id="plyGaugeFill"></span><i></i></div><div class="room-gauge-labels"><span>0</span><span>Review target 0.80</span><span>Initiation 1.00</span></div><div id="plyGaugeCaption" class="room-status">Awaiting solver evidence.</div></article></div>
+        <div class="room-columns"><article class="room-card"><h2>Critical stress area</h2><div id="plyHotspots" class="room-hotspots">No region, element or ply established.</div><p>IDs are supplied by the solver. A verified solver-mesh to STEP map is needed to highlight the precise spot on the 3D body.</p></article><article class="room-card"><h2>Frame adjustment to evaluate</h2><div id="plyAdjustment" class="room-status">Load traceable ply stresses and approved material allowables before proposing a frame adjustment.</div><p>Changes invalidate the matching CAD, mesh and existing load-case evidence.</p></article></div>
+      </section>
+      <section data-room-panel="fea" hidden><article class="room-card"><h2>FEA calculation improvements</h2><div id="roomFeaState" class="room-status"></div><ol><li>Link the analysed STEP, geometry SHA-256, named laminate patches and cured-ply material cards.</li><li>Document load cases, fixture compliance, contact, bearing and brake constraints.</li><li>Run mesh convergence at BB, HT–DT, crown, dropouts, mounts and ply drops.</li><li>Export ply-local σ₁, σ₂ and τ₁₂ by region, element and ply; cross-check stiffness, buckling, impact and fatigue separately.</li><li>Correlate against prototype strain measurements and physical tests.</li></ol></article></section>
+      <section data-room-panel="cfd" hidden><article class="room-card"><h2>CFD calculation improvements</h2><div id="roomCfdState" class="room-status"></div><ol><li>Fix rider/bike configuration, rotating wheels, moving ground, speed and yaw sweep.</li><li>Refine boundary layers at tyre, fork crown, DT–HT junction and Kamm tail; record grid sensitivity.</li><li>Report CdA, side force and steering moment by yaw, with pressure and separation fields.</li><li>Keep tyres, wheels, bottles and cockpit identical between variants; correlate with test data.</li></ol></article></section>
+      <section data-room-panel="ndt" hidden><article class="room-card"><h2>NDT and validation improvements</h2><div id="roomNdtState" class="room-status"></div><ol><li>Link inspection zones to CAD patches and ply transitions: HT–DT, BB, crown, mounts and dropouts.</li><li>Set method, reference coupon, detection limits and acceptance criteria with the manufacturer.</li><li>Record indication location, size, depth, inspector, instrument and disposition before and after physical tests.</li><li>Correlate NDT indications with risk maps; stress hotspots alone do not prove a defect.</li></ol></article></section>
+    </div>
+  </section>
 </body>
 </html>
