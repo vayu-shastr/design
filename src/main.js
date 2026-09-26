@@ -1197,11 +1197,10 @@ $("bridgeHealth").addEventListener("click",async()=>{
 
 $("bridgeRun").addEventListener("click",async()=>{
   const token=$("bridgeToken").value.trim();
-  if(!token){$("bridgeOut").textContent="Bridge token required.";return;}
   const b=new VayuBridge({token});
   const i=inputs();
-  if(!isKammBaselineForStation(i)||!loftGeometryIsBridgeSafe()){
-    $("bridgeOut").textContent="BLOCKED — current geometry is outside the existing CAD bridge contract. Reset Head Angle and every member section to the size baseline, clear all Datum Studio offsets, set DSS+ drop to 0 mm, use C2 loft preview, and zero twist before controlled CAD regeneration. Development OBJ/STL/JSON exports remain available.";
+  if(size!=="M"||!isBaselineVariant()){
+    $("bridgeOut").textContent="BLOCKED — the installed Fusion v0.6.1 candidate/audit contract is documented for the controlled E-K75 Size-M geometry only. Other sizes, datum moves, tube-section edits and changed frame dimensions need an upgraded native CAD command. The preview remains a development model.";
     return;
   }
   const payload={
@@ -1218,9 +1217,15 @@ $("bridgeRun").addEventListener("click",async()=>{
     $("bridgeOut").textContent="Setting DEVELOP mode…";await b.setDevelopMode();
     $("bridgeOut").textContent="Sending current E-K75 variant to local CAD bridge…";
     const r=await b.runEk75Candidate(payload);
-    $("bridgeOut").textContent=JSON.stringify(r,null,2)+"\n\nCAD regeneration command completed. Load the regenerated STEP into the viewer before CAD can return to SOLVED.";
-    state.cad={...state.cad,status:"STALE",evidence:{reason:"Regenerated CAD must be loaded and matched to current controls",bridge:"run_r539_ek75_candidate",payload,response:r,at:new Date().toISOString()}};
+    state.cad={...state.cad,status:"STALE",evidence:{reason:"Fusion regenerated CAD; a matching audited STEP must be loaded",bridge:"run_r539_ek75_candidate",payload,response:r,at:new Date().toISOString()}};
     updateVisualPreview();render();
+    $("bridgeOut").textContent="Checking regenerated CAD against the local development audit…";
+    const audit=await b.auditEk75();
+    const result=audit?.result||{};
+    if(result.pass!==true||result.development_execution_pass!==true){
+      throw new Error("CAD audit did not pass. Review the Fusion add-in audit and do not use this geometry as solved CAD.");
+    }
+    $("bridgeOut").textContent=JSON.stringify({generation:r,audit},null,2)+"\n\nDevelopment audit passed. Export and load the matching STEP before CAD can return to SOLVED.";
   }catch(e){
     $("bridgeOut").textContent="Bridge command failed: "+e.message+"\n\nThe cyan preview remains valid only as a visual design preview; exact B-rep regeneration did not complete.";
   }
