@@ -540,7 +540,8 @@
 
       <section id="manufacturingPanel" class="panel bridge-panel" data-analysis-view="structure laminate clearance validation">
         <div class="panel-head"><h3>Local CAD Bridge</h3></div>
-        <label>Token <input id="bridgeToken" type="password" autocomplete="off"></label>
+        <p class="governance-warning">Fusion add-in v0.6.1 must be open with the protected source design. The desktop icon reads its local bridge configuration automatically. Custom tube shapes, datum moves and DSS+ overrides still require a matching CAD add-in command.</p>
+        <label>Token for developer server only (optional on desktop) <input id="bridgeToken" type="password" autocomplete="off"></label>
         <div class="studio-actions"><button id="bridgeHealth">Health</button><button id="bridgeRun">Regenerate current variant</button></div>
         <pre id="bridgeOut"></pre>
       </section>

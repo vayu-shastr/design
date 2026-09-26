@@ -1,6 +1,7 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import {fusionProxy} from "./fusion-proxy.mjs";
 const root=path.resolve(import.meta.dirname);
 const port=Number(process.argv[2]||8793);
 if(!Number.isInteger(port)||port<1024||port>65535)throw new Error("Invalid port");
@@ -8,6 +9,9 @@ const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=
 http.createServer((req,res)=>{
   let pathname;
   try{pathname=decodeURIComponent(new URL(req.url,"http://localhost").pathname);}catch{res.writeHead(400).end();return;}
+  if(pathname==="/vayu-bridge"||pathname.startsWith("/vayu-bridge/")){
+    fusionProxy(req,res).catch(()=>res.writeHead(500).end());return;
+  }
   const file=path.resolve(root,"."+pathname,(pathname.endsWith("/")?"index.html":""));
   if(file!==root&&!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
   fs.stat(file,(err,stat)=>{
