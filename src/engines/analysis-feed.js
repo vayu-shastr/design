@@ -8,7 +8,7 @@ export function screenLaminateAnalysis(laminateAnalysis,{loadCase="CLT current l
     if(!tw.ok||!hashin.ok||!Number.isFinite(tw.FI)||!Number.isFinite(hashin.FI))throw new Error("CLT point "+(i+1)+" lacks controlled strengths/F12 for direct failure screening");
     const direction=hashin.governingMode==="fiber"?(p.stress12.sigma1>=0?"fibre tension":"fibre compression"):(p.stress12.sigma2>=0?"matrix tension":"matrix compression");
     return {
-      region:"CLT laminate",ply:String(p.ply),elementId:`CLT-${p.ply}-${p.face}`,
+      region:laminateAnalysis.patchId?`${laminateAnalysis.patchId} ${laminateAnalysis.side||""}`.trim():"CLT laminate",ply:String(p.ply),elementId:`CLT-${p.ply}-${p.face}`,
       stress:p.stress12,tsaiWu:tw.FI,hashin:hashin.FI,mode:hashin.governingMode,direction,face:p.face
     };
   }).sort((a,b)=>Math.max(b.tsaiWu,b.hashin)-Math.max(a.tsaiWu,a.hashin));
