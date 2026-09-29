@@ -1,6 +1,7 @@
 const ORIENTATIONS=new Set([0,45,-45,90]);
-export function createPly({id,patchId,materialId,orientationDeg,thicknessMm,quantity=1,side="BOTH",clockingDeg=0,overlapMm=0,termination="STAGGERED",surface="OML"}){
-  const ply={id:String(id||""),patchId:String(patchId||""),materialId:String(materialId||""),orientationDeg:Number(orientationDeg),thicknessMm:Number(thicknessMm),quantity:Number(quantity),side:String(side),clockingDeg:Number(clockingDeg),overlapMm:Number(overlapMm),termination:String(termination),surface:String(surface)};
+export function createPly({id,patchId,materialId,orientationDeg,thicknessMm,quantity=1,side="BOTH",clockingDeg=0,overlapMm=0,termination="STAGGERED",surface="OML",layupOrder=null}){
+  const order=layupOrder==null||layupOrder===""?null:Number(layupOrder);
+  const ply={id:String(id||""),patchId:String(patchId||""),materialId:String(materialId||""),orientationDeg:Number(orientationDeg),thicknessMm:Number(thicknessMm),quantity:Number(quantity),side:String(side),clockingDeg:Number(clockingDeg),overlapMm:Number(overlapMm),termination:String(termination),surface:String(surface),layupOrder:order};
   const errors=validatePly(ply);
   if(errors.length)throw new Error(errors.join("; "));
   return ply;
@@ -15,6 +16,7 @@ export function validatePly(p){
   if(!(Number(p?.quantity)>=1))e.push("quantity >=1 required");
   if(!["LEFT","RIGHT","BOTH"].includes(String(p?.side)))e.push("side must be LEFT/RIGHT/BOTH");
   if(!["OML","IML","MID"].includes(String(p?.surface)))e.push("surface must be OML/IML/MID");
+  if(p?.layupOrder!=null&&(!Number.isInteger(Number(p.layupOrder))||Number(p.layupOrder)<1))e.push("layup order must be a positive integer");
   return e;
 }
 export function createPlyBook({configurationId,revision="Rev-1",plies=[]}){
@@ -42,7 +44,7 @@ export function summarizePlyBook(book){
   return {totalRows:rows.length,totalPlyCount,totalThicknessMm,byPatch,byMaterial,byOrientation};
 }
 export function plyBookToCsv(book){
-  const head=["id","patchId","materialId","orientationDeg","thicknessMm","quantity","side","clockingDeg","overlapMm","termination","surface"];
+  const head=["id","patchId","materialId","orientationDeg","thicknessMm","quantity","side","layupOrder","clockingDeg","overlapMm","termination","surface"];
   const rows=(book.plies||[]).map(p=>head.map(k=>JSON.stringify(p[k]??"")).join(","));
   return [head.join(","),...rows].join("\n");
 }
