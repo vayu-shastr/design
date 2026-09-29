@@ -53,3 +53,11 @@ test("manufacturing controls expose governed layup instruction fields and export
   }
   assert.match(suite,/buildLayupInstructions/);
 });
+
+
+test("STEP selection exposes topology indices and mapping template support",()=>{
+  assert.match(viewer,/getReferenceTopology\(/);
+  assert.match(viewer,/brepFaceIndex/);
+  assert.match(html,/id="suiteMappingTemplate"/);
+  assert.match(suite,/VYNDI_PATCH_MAPPING_V1/);
+});
