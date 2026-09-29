@@ -32,3 +32,9 @@ test("Analysis Studio consumes live laminate analysis when imported ply screenin
   assert.match(analysis,/suite\.laminateAnalysis/);
   assert.match(analysis,/CLT SCREENING/);
 });
+
+
+test("CLT solve is scoped to one governed patch and side instead of mixing the full Ply Book",()=>{
+  assert.match(html,/id="suiteCltPatch"/);
+  assert.match(html,/id="suiteCltSide"/);
+});
