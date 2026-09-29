@@ -623,14 +623,14 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     $("suiteExportEvidence")?.addEventListener("click",()=>{
       const mass=massState(),packet=buildEvidencePacket({
         configurationId:getConfigurationId(),revision:getRevision(),geometry:snapshot(),
-        assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook),analysis:laminateAnalysis},
-        manufacturing,qc,validation,cfd:cfdResult,traceability:trace,bom,mass,readiness:readiness()
+        assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook),analysis:laminateAnalysis,layupInstructions:layupInstructionState()},
+        manufacturing,qc,validation,cfd:cfdResult,traceability:{graph:trace,verifiedMappings},bom,mass,readiness:readiness()
       });
       download("VYNDI_engineering_evidence.json",JSON.stringify(packet,null,2));
     });
     $("suitePushEvidence")?.addEventListener("click",async()=>{
       try{
-        const mass=massState(),packet=buildEvidencePacket({configurationId:getConfigurationId(),revision:getRevision(),geometry:snapshot(),assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook),analysis:laminateAnalysis},manufacturing,qc,validation,cfd:cfdResult,traceability:trace,bom,mass,readiness:readiness()});
+        const mass=massState(),packet=buildEvidencePacket({configurationId:getConfigurationId(),revision:getRevision(),geometry:snapshot(),assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook),analysis:laminateAnalysis,layupInstructions:layupInstructionState()},manufacturing,qc,validation,cfd:cfdResult,traceability:{graph:trace,verifiedMappings},bom,mass,readiness:readiness()});
         const client=new VyndiOsEvidenceClient({baseUrl:text("suiteVyndiUrl"),token:text("suiteVyndiToken")});
         const receipt=await client.push(packet);
         if(!receipt?.receiptId||receipt.fingerprint!==packet.fingerprint)throw new Error("VYNDI OS receipt verification failed");
@@ -643,8 +643,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
 
   restoreWorkspace();
   wire();refreshGeometry();
-  return {refreshGeometry,render,getState:()=>({
-    assembly,interference,toe,plyBook,laminateAnalysis,trace,manufacturing,qc,validation,bom,
-    cfdResult,feaResult,evidenceRegistry,vyndiReceipt,patchAreas:{...patchAreas},materialDensity:{...materialDensity},materialCards:{...materialCards},readiness:readiness(),closure:closureState(),lastGeometryFingerprint
+  return {refreshGeometry,render,recordAnalysisEvidence,getState:()=>({
+    assembly,interference,toe,plyBook,laminateAnalysis,trace,verifiedMappings,manufacturing,qc,validation,bom,
+    cfdResult,feaResult,evidenceRegistry,vyndiReceipt,layupInstructions:layupInstructionState(),patchAreas:{...patchAreas},materialDensity:{...materialDensity},materialCards:{...materialCards},readiness:readiness(),closure:closureState(),lastGeometryFingerprint
   })};
 }
