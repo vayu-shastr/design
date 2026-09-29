@@ -322,7 +322,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   }
 
   function readiness(){
-    const state=getState(),m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),t=traceClosure(trace,{requireVerifiedMappings:true});
+    const state=getState(),m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),t=traceClosure(trace,{requireVerifiedMappings:true}),layup=layupInstructionState();
     const materialPass=materialQualificationState().usedQualified;
     const architectureVerified=plyArchitectureState().verified;
     const laminatePass=(laminateAnalysis?.status==="PASS"||state.laminate?.status==="SOLVED")&&architectureVerified;
@@ -333,12 +333,12 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       material:materialPass?"PASS":"BLOCKED",
       fea:feaPass?"PASS":"BLOCKED",
       laminate:laminatePass?"PASS":"BLOCKED",
-      manufacturing:m.status,qc:q.status,validation:v.status,traceability:t.status
+      manufacturing:m.status==="PASS"&&layup.status==="COMPLETE"?"PASS":"BLOCKED",qc:q.status,validation:v.status,traceability:t.status
     });
   }
 
   function closureState(){
-    const m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),t=traceClosure(trace,{requireVerifiedMappings:true});
+    const m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),t=traceClosure(trace,{requireVerifiedMappings:true}),layup=layupInstructionState();
     const mass=massState(),br=bomRollup(bom),rr=readiness();
     return assessWorkstreamClosure({
       assemblyReady:Boolean(assembly?.components?.length),
@@ -348,7 +348,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       traceStatus:t.status,
       feaEvidence:Boolean(feaResult),
       cfdEvidence:Boolean(cfdResult),
-      manufacturingStatus:m.status,
+      manufacturingStatus:m.status==="PASS"&&layup.status==="COMPLETE"?"PASS":"OPEN",
       qcStatus:q.status,
       validationStatus:v.status,
       massComplete:mass.result.status!=="PARTIAL"&&mass.roll.totalG>0,
@@ -395,7 +395,14 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
           id:text("suitePlyId"),patchId:text("suitePatchId"),materialId:text("suiteMaterialId"),
           orientationDeg:num("suitePlyOrientation"),thicknessMm:num("suitePlyThickness"),quantity:num("suitePlyQty",1),
           side:text("suitePlySide","BOTH"),layupOrder:text("suitePlyOrder").trim()===""?null:num("suitePlyOrder"),clockingDeg:num("suitePlyClocking"),overlapMm:num("suitePlyOverlap"),
-          termination:text("suitePlyTermination","STAGGERED"),surface:text("suitePlySurface","OML")
+          termination:text("suitePlyTermination","STAGGERED"),surface:text("suitePlySurface","OML"),
+          plyCutId:text("suitePlyCutId"),toolSide:text("suiteToolSide"),layupDatum:text("suiteLayupDatum"),
+          startStationMm:text("suiteStartStation").trim()===""?null:num("suiteStartStation"),
+          endStationMm:text("suiteEndStation").trim()===""?null:num("suiteEndStation"),
+          dropDistanceMm:text("suiteDropDistance").trim()===""?null:num("suiteDropDistance"),
+          staggerPositionMm:text("suiteStaggerPosition").trim()===""?null:num("suiteStaggerPosition"),
+          featherLengthMm:text("suiteFeatherLength").trim()===""?null:num("suiteFeatherLength"),
+          debulkAfter:Boolean($("suiteDebulkAfter")?.checked)
         };
         plyBook=plyBook.plies.some(x=>x.id===p.id)?updatePly(plyBook,p.id,p):addPly(plyBook,p);
         patchAreas[p.patchId]=num("suitePatchArea");
