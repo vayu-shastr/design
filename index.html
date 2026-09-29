@@ -22,10 +22,7 @@
       <div class="motto-sub">ENGINEERED FOR ENDURANCE</div>
     </div>
     <div class="header-right">
-      <div class="header-launchers">
-        <button id="openPlyArchitectureStudio" type="button" class="analysis-launch ply-architecture-launch">PLY ARCHITECTURE ↗</button>
-        <button id="openAnalysisStudio" type="button" class="analysis-launch">ANALYSIS STUDIO ↗</button>
-      </div>
+      <div class="header-launchers"><span>COMPOSITES TOOLS · STAGE 5</span></div>
       <div class="authority-selector">
         <span>AUTHORITY VIEW</span>
         <select id="authorityRevision" aria-label="Engineering authority view">
@@ -43,7 +40,7 @@
     <button class="stage-tab" data-stage="geometry"><span>2.</span> GEOMETRY</button>
     <button class="stage-tab" data-stage="clearance"><span>3.</span> CLEARANCE & FIT</button>
     <button class="stage-tab" data-stage="structure"><span>4.</span> STRUCTURE</button>
-    <button class="stage-tab" data-stage="laminate"><span>5.</span> LAMINATE</button>
+    <button class="stage-tab" data-stage="laminate"><span>5.</span> COMPOSITES</button>
     <button class="stage-tab" data-stage="manufacturing"><span>6.</span> MANUFACTURING</button>
     <button class="stage-tab" data-stage="validation"><span>7.</span> VALIDATION</button>
     <div class="menu-strip">
@@ -287,10 +284,24 @@
     <aside id="analysis" class="right-rail">
       <div class="analysis-tabs">
         <button class="analysis-tab active" data-panel="structure">STRUCTURE</button>
-        <button class="analysis-tab" data-panel="laminate">LAMINATE</button>
+        <button class="analysis-tab" data-panel="laminate">COMPOSITES</button>
         <button class="analysis-tab" data-panel="clearance">CLEARANCE</button>
         <button class="analysis-tab" data-panel="validation">VALIDATION</button>
       </div>
+
+      <section id="compositesControlDeck" class="panel composites-deck" data-analysis-view="laminate">
+        <div class="panel-head"><h3>Composites Control Deck</h3><span class="panel-kicker">governed workflow</span></div>
+        <div class="composites-tool-strip">
+          <button id="openPlyArchitectureStudio" type="button">Ply Architecture</button>
+          <button id="compositesPlyBookBtn" type="button">Ply Book</button>
+          <button id="compositesMaterialsBtn" type="button">Materials</button>
+          <button id="compositesCltBtn" type="button">CLT / ABD</button>
+          <button id="openAnalysisStudio" type="button">Failure & Hotspots</button>
+          <button id="compositesTraceBtn" type="button">Traceability</button>
+          <button id="compositesLayupBtn" type="button">Layup / Mfg</button>
+        </div>
+        <div class="tool-note">Sequence: architecture → governed ply rows → qualified material card → CLT/ABD → solver ply stresses → failure screening → verified CAD/FEA mapping → manufacturing evidence.</div>
+      </section>
 
       <section id="authorityContextPanel" class="panel authority-context-panel" data-analysis-view="structure laminate clearance validation">
         <div class="panel-head"><h3>Configuration Control</h3><span class="panel-kicker">revision authority</span></div>
@@ -324,7 +335,7 @@
           <div id="suiteAssemblySummary" class="suite-box"></div>
         </details>
 
-        <details>
+        <details id="compositesPlyDetails">
           <summary>4–5 · Ply Book / CAD–FEA traceability</summary>
           <div class="suite-form-grid">
             <label>Ply ID <input id="suitePlyId" value="PLY-001"></label>
@@ -339,6 +350,15 @@
             <label>Clocking <input id="suitePlyClocking" type="number" value="0" step=".5"></label>
             <label>Overlap <input id="suitePlyOverlap" type="number" value="0" step=".5"></label>
             <label>Termination <select id="suitePlyTermination"><option>STAGGERED</option><option>FEATHERED</option><option>FULL</option></select></label>
+            <label>Ply cut ID <input id="suitePlyCutId" placeholder="KIT-DTHT-001"></label>
+            <label>Tool side <input id="suiteToolSide" placeholder="A / B / mould half"></label>
+            <label>Layup datum <input id="suiteLayupDatum" placeholder="controlled datum ID"></label>
+            <label>Start station mm <input id="suiteStartStation" type="number" min="0" step=".5"></label>
+            <label>End station mm <input id="suiteEndStation" type="number" min="0" step=".5"></label>
+            <label>Drop distance mm <input id="suiteDropDistance" type="number" min="0" step=".5"></label>
+            <label>Stagger position mm <input id="suiteStaggerPosition" type="number" min="0" step=".5"></label>
+            <label>Feather length mm <input id="suiteFeatherLength" type="number" min="0" step=".5"></label>
+            <label class="check-label"><span>Debulk after this ply</span><input id="suiteDebulkAfter" type="checkbox"></label>
             <label>Patch area mm² <input id="suitePatchArea" type="number" value="0" step="10"></label>
             <label>Density g/cm³ <input id="suiteMaterialDensity" type="number" value="0" step=".01"></label>
           </div>
@@ -394,8 +414,14 @@
           <div id="suiteCfdOut" class="suite-box">CFD solver result not loaded.</div>
         </details>
 
-        <details>
+        <details id="compositesManufacturingDetails">
           <summary>8–10 · Manufacturing / QC-NDT / Physical validation</summary>
+          <div class="panel-subtitle">Generated layup work-instruction readiness</div>
+          <div class="studio-actions">
+            <button id="suiteExportLayupCsv" type="button">Export layup CSV</button>
+            <button id="suiteExportLayupJson" type="button">Export layup JSON</button>
+          </div>
+          <div id="suiteLayupRows" class="suite-table"></div>
           <div class="suite-form-grid">
             <label>Mfg stage <select id="suiteMfgStage"></select></label>
             <label>Status <select id="suiteMfgStatus"><option>OPEN</option><option>PASS</option><option>FAIL</option><option>APPROVED</option></select></label>
@@ -600,7 +626,7 @@
     <nav class="room-nav" aria-label="Analysis disciplines"><button class="room-tab active" data-room="failure">FAILURE & HOTSPOTS</button><button class="room-tab" data-room="fea">FEA</button><button class="room-tab" data-room="cfd">CFD</button><button class="room-tab" data-room="ndt">NDT & VALIDATION</button></nav>
     <div class="room-body">
       <section data-room-panel="failure">
-        <div class="room-columns"><article class="room-card"><h2>Ply failure screening</h2><p>Use ply-local σ₁, σ₂, τ₁₂ and material-system strengths. This screen calls the workbench’s existing Tsai–Wu and 2D Hashin engines.</p><label class="file room-file">Import ply result JSON<input id="plyScreenFile" type="file" accept=".json"></label><button id="plyScreenTemplate" type="button">Download empty template</button><div id="plyScreenStatus" class="room-status" role="status">UNSOLVED · No matching solver ply results loaded.</div><p>Tsai–Wu requires a justified F12 coefficient. Hashin is a plane-stress initiation check. Neither index predicts fatigue life, delamination or physical certification.</p></article>
+        <div class="room-columns"><article class="room-card"><h2>Ply failure screening</h2><p>Use ply-local σ₁, σ₂, τ₁₂ and material-system strengths. This screen calls the workbench’s existing Tsai–Wu and 2D Hashin engines.</p><label class="file room-file">Import ply result JSON<input id="plyScreenFile" type="file" accept=".json"></label><button id="plyScreenTemplate" type="button">Download empty template</button><button id="recordAnalysisEvidence" type="button">Record screening evidence</button><div id="analysisEvidenceStatus" class="room-evidence-status">No screening evidence recorded.</div><div id="plyScreenStatus" class="room-status" role="status">UNSOLVED · No matching solver ply results loaded.</div><p>Tsai–Wu requires a justified F12 coefficient. Hashin is a plane-stress initiation check. Neither index predicts fatigue life, delamination or physical certification.</p></article>
           <article class="room-card"><h2>Governing utilization</h2><div id="plyGaugeValue" class="room-gauge-value">—</div><div class="room-gauge-track" role="img" aria-label="Failure index utilization"><span id="plyGaugeFill"></span><i></i></div><div class="room-gauge-labels"><span>0</span><span>Review target 0.80</span><span>Initiation 1.00</span></div><div id="plyGaugeCaption" class="room-status">Awaiting solver evidence.</div></article></div>
         <div class="room-columns"><article class="room-card"><h2>Critical stress area</h2><div id="plyHotspots" class="room-hotspots">No region, element or ply established.</div><p>IDs are supplied by the solver. A verified solver-mesh to STEP map is needed to highlight the precise spot on the 3D body.</p></article><article class="room-card"><h2>Frame adjustment to evaluate</h2><div id="plyAdjustment" class="room-status">Load traceable ply stresses and approved material allowables before proposing a frame adjustment.</div><p>Changes invalidate the matching CAD, mesh and existing load-case evidence.</p></article></div>
       </section>
