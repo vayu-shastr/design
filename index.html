@@ -272,7 +272,7 @@
           <div class="pipe-arrow">→</div>
           <div class="pipe-step"><b>7. Failure</b><span>Tsai-Wu / Hashin</span></div>
           <div class="pipe-arrow">→</div>
-          <div class="pipe-step"><b>8. Laminate</b><span>Ply book / transitions</span></div>
+          <div class="pipe-step"><b>8. Composites</b><span>Ply architecture / CLT / failure</span></div>
           <div class="pipe-arrow">→</div>
           <div class="pipe-step"><b>9. Manufacturing</b><span>DFM / tooling / QC-NDT</span></div>
           <div class="pipe-arrow">→</div>
@@ -391,8 +391,11 @@
           <div id="suitePlySummary" class="suite-box"></div>
           <div id="suitePlyRows" class="suite-table"></div>
           <div class="panel-subtitle">CAD ↔ Ply ↔ FEA verified mapping</div>
-          <label class="file suite-file">Import verified patch mapping JSON<input id="suiteTraceMappingFile" type="file" accept=".json"></label>
-          <div class="tool-note">Required schema VYNDI_PATCH_MAPPING_V1. Configuration and geometry fingerprint must match the current Workbench. Geometry changes invalidate verification automatically.</div>
+          <div class="studio-actions">
+            <button id="suiteMappingTemplate" type="button">Download mapping template / STEP topology</button>
+            <label class="file suite-file">Import verified patch mapping JSON<input id="suiteTraceMappingFile" type="file" accept=".json"></label>
+          </div>
+          <div class="tool-note">Required schema VYNDI_PATCH_MAPPING_V1. It must match the live geometry fingerprint and exact loaded STEP SHA-256, and include actual STEP face/triangle targets plus FEA element triangle targets. Geometry or CAD changes invalidate verification automatically.</div>
           <div id="suiteTraceSummary" class="suite-box"></div>
         </details>
 
@@ -607,7 +610,7 @@
           <div id="plyArchitecturePatchList"></div>
         </aside>
         <main class="ply-arch-detail">
-          <div class="ply-arch-title">OML → IML laminate stack</div>
+          <div class="ply-arch-title">Recorded laminate architecture · OML → IML only when verified</div>
           <div id="plyArchitecturePatchMeta" class="ply-arch-meta">No patch selected.</div>
           <div id="plyArchitectureStack" class="ply-arch-stack"></div>
           <div class="ply-arch-title">Physical ply sequence</div>
