@@ -429,27 +429,20 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     $("suiteTraceMappingFile")?.addEventListener("change",async e=>{
       const f=e.target.files?.[0];if(!f)return;
       try{
-        const payload=JSON.parse(await f.text());
-        if(payload?.schema!=="VYNDI_PATCH_MAPPING_V1")throw new Error("unsupported mapping schema");
-        if(payload.configurationId!==getConfigurationId())throw new Error("mapping configuration mismatch");
-        const currentFingerprint=geometryFingerprint();
-        if(payload.geometryFingerprint!==currentFingerprint)throw new Error("mapping geometry fingerprint does not match current Workbench");
-        if(!String(payload.meshFingerprint||"").trim())throw new Error("meshFingerprint is required");
-        if(!String(payload.evidenceRef||"").trim())throw new Error("evidenceRef is required");
-        if(!Array.isArray(payload.mappings)||!payload.mappings.length)throw new Error("mappings array is required");
-        for(const row of payload.mappings){
-          const patchId=String(row.patchId||"").trim();
-          if(!patchId)throw new Error("mapping patchId is required");
-          const cadId="CAD:"+patchId,feaId="FEA:"+patchId;
+        const normalized=normalizeVerifiedPatchMapping(JSON.parse(await f.text()),{configurationId:getConfigurationId(),geometryFingerprint:geometryFingerprint()});
+        for(const row of normalized.mappings){
+          const patchId=row.patchId,cadId="CAD:"+patchId,feaId="FEA:"+patchId;
           if(!trace.nodes.some(n=>n.id===cadId)||!trace.nodes.some(n=>n.id===feaId))throw new Error("mapping references unknown patch "+patchId);
-          if(!String(row.cadFaceSet||"").trim()||!String(row.feaSet||"").trim())throw new Error("cadFaceSet and feaSet are required for "+patchId);
-          trace=setTraceNodeVerification(trace,cadId,{verification:"VERIFIED",source:String(row.cadFaceSet),evidence:payload.evidenceRef});
-          trace=setTraceNodeVerification(trace,feaId,{verification:"VERIFIED",source:String(row.feaSet),evidence:payload.evidenceRef+" · mesh "+payload.meshFingerprint});
-          trace=setTraceLinkVerification(trace,{from:patchId,to:cadId,relation:"APPLIES_TO",verification:"VERIFIED",evidence:payload.evidenceRef});
-          trace=setTraceLinkVerification(trace,{from:cadId,to:feaId,relation:"MESHED_AS",verification:"VERIFIED",evidence:payload.evidenceRef});
+          trace=setTraceNodeVerification(trace,cadId,{verification:"VERIFIED",source:row.cadFaceSet,evidence:normalized.evidenceRef});
+          trace=setTraceNodeVerification(trace,feaId,{verification:"VERIFIED",source:row.feaSet,evidence:normalized.evidenceRef+" · mesh "+normalized.meshFingerprint});
+          trace=setTraceLinkVerification(trace,{from:patchId,to:cadId,relation:"APPLIES_TO",verification:"VERIFIED",evidence:normalized.evidenceRef});
+          trace=setTraceLinkVerification(trace,{from:cadId,to:feaId,relation:"MESHED_AS",verification:"VERIFIED",evidence:normalized.evidenceRef});
         }
+        verifiedMappings=normalized;
+        evidenceRegistry=upsertEvidence(evidenceRegistry,{id:"TRACE:"+normalized.evidenceRef,domain:"TRACEABILITY",type:"PATCH_MAPPING",ref:normalized.evidenceRef,status:"VERIFIED",
+          metadata:{geometryFingerprint:normalized.geometryFingerprint,meshFingerprint:normalized.meshFingerprint,patches:normalized.mappings.map(x=>x.patchId)}});
         render();
-      }catch(err){$("suiteTraceSummary").textContent="Trace mapping blocked: "+err.message;}
+      }catch(err){verifiedMappings=null;onHighlightMapping(null,"CLEAR");$("suiteTraceSummary").textContent="Trace mapping blocked: "+err.message;}
       finally{e.target.value="";}
     });
     $("suiteMaterialFile")?.addEventListener("change",async e=>{
@@ -487,6 +480,12 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       }catch(err){laminateAnalysis=null;$("suiteLaminateAnalysis").textContent="Laminate solve blocked: "+err.message;}
     });
 
+    $("suiteExportLayupCsv")?.addEventListener("click",()=>{
+      const plan=layupInstructionState();download("VYNDI_layup_instructions.csv",layupInstructionsToCsv(plan),"text/csv");
+    });
+    $("suiteExportLayupJson")?.addEventListener("click",()=>{
+      const plan=layupInstructionState();download("VYNDI_layup_instructions.json",JSON.stringify(plan,null,2));
+    });
     if($("suiteMfgStage"))$("suiteMfgStage").innerHTML=MANUFACTURING_STAGES.map(x=>`<option>${x}</option>`).join("");
     $("suiteSetMfg")?.addEventListener("click",()=>{
       try{
