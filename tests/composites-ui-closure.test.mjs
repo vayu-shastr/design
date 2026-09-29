@@ -38,3 +38,8 @@ test("CLT solve is scoped to one governed patch and side instead of mixing the f
   assert.match(html,/id="suiteCltPatch"/);
   assert.match(html,/id="suiteCltSide"/);
 });
+
+
+test("verified CAD to FEA patch mapping has an explicit controlled import path",()=>{
+  assert.match(html,/id="suiteTraceMappingFile"/);
+});
