@@ -249,12 +249,15 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       <div class="suite-row"><span>${p.id}</span><span>${p.patchId}</span><span>${p.materialId}</span><span>#${p.layupOrder??"?"} · ${p.orientationDeg}° × ${p.quantity}</span><button data-remove-ply="${p.id}">×</button></div>`).join(""):`<div class="suite-empty">No production ply schedule is assumed. Add controlled plies explicitly.</div>`);
     $("suitePlySummary").innerHTML=`Rows ${sum.totalRows} · ply count ${sum.totalPlyCount} · nominal t ${sum.totalThicknessMm.toFixed(3)} mm · mass ${mass.result.status==="PARTIAL"?"BLOCKED/PARTIAL":mass.roll.totalG.toFixed(1)+" g"} · layup order <b class="${statusClass(arch.status)}">${arch.status}</b>`;
     if($("suiteLaminateAnalysis")&&laminateAnalysis){
-      const A=laminateAnalysis.abd?.A;
-      const gov=laminateAnalysis.governing;
+      const abd=laminateAnalysis.abd||{},gov=laminateAnalysis.governing;
       $("suiteLaminateAnalysis").innerHTML=
-        `CLT status <b class="${statusClass(laminateAnalysis.status)}">${laminateAnalysis.status}</b><br>`+
-        `A11 ${A?Number(A[0][0]).toExponential(3):"—"} · A22 ${A?Number(A[1][1]).toExponential(3):"—"} · A66 ${A?Number(A[2][2]).toExponential(3):"—"}<br>`+
-        `${gov?`Governing ply ${gov.ply} ${gov.face} · FI ${Number(gov.failure.FI).toFixed(3)}`:"Failure index blocked until the selected material cards contain complete controlled strength data and Tsai-Wu F12 where required."}`;
+        `CLT status <b class="${statusClass(laminateAnalysis.status)}">${laminateAnalysis.status}</b> · ${laminateAnalysis.patchId||"—"} ${laminateAnalysis.side||""}<br>`+
+        `${gov?`Governing ply ${gov.ply} ${gov.face} · FI ${Number(gov.failure.FI).toFixed(3)}`:"Failure index blocked until the selected material cards contain complete controlled strength data and Tsai-Wu F12 where required."}`+
+        `<details class="abd-matrices"><summary>Full CLT matrices</summary>`+
+        `<div class="matrix-block"><b>A (N/mm)</b><pre>${formatMatrix(abd.A)}</pre></div>`+
+        `<div class="matrix-block"><b>B (N)</b><pre>${formatMatrix(abd.B)}</pre></div>`+
+        `<div class="matrix-block"><b>D (N·mm)</b><pre>${formatMatrix(abd.D)}</pre></div>`+
+        `<div class="matrix-block"><b>ABD</b><pre>${formatMatrix(abd.ABD)}</pre></div></details>`;
     }
     document.querySelectorAll("[data-remove-ply]").forEach(b=>b.onclick=()=>{plyBook=removePly(plyBook,b.dataset.removePly);laminateAnalysis=null;render();});
   }
@@ -280,13 +283,26 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   function renderTrace(){
     if(!$("suiteTraceSummary"))return;
     const t=traceClosure(trace,{requireVerifiedMappings:true});
-    $("suiteTraceSummary").innerHTML=`<span class="${statusClass(t.status)}">${t.status}</span> · ${t.nodeCount} nodes · ${t.linkCount} links · isolated ${t.isolated.length}<br><span class="suite-mini">Mapping verification: ${t.unverifiedMappings?.length?`${t.unverifiedMappings.length} CAD/FEA mapping item(s) still UNVERIFIED`:"verified mapping evidence present"}</span>`;
+    const rows=verifiedMappings?.mappings||[];
+    $("suiteTraceSummary").innerHTML=
+      `<span class="${statusClass(t.status)}">${t.status}</span> · ${t.nodeCount} nodes · ${t.linkCount} links · isolated ${t.isolated.length}<br>`+
+      `<span class="suite-mini">Mapping verification: ${t.unverifiedMappings?.length?`${t.unverifiedMappings.length} CAD/FEA mapping item(s) still UNVERIFIED`:"verified mapping evidence present"}</span>`+
+      (rows.length?`<div class="mapping-actions">${rows.map(row=>`<div class="mapping-row"><span><b>${row.patchId}</b><small>${row.cadFaceSet} ↔ ${row.feaSet}</small></span><button data-highlight-cad="${row.patchId}">CAD highlight</button><button data-highlight-fea="${row.patchId}">FEA highlight</button></div>`).join("")}</div>`:"");
+    document.querySelectorAll("[data-highlight-cad]").forEach(btn=>btn.onclick=()=>{
+      const row=rows.find(x=>x.patchId===btn.dataset.highlightCad);if(row)onHighlightMapping(row,"CAD");
+    });
+    document.querySelectorAll("[data-highlight-fea]").forEach(btn=>btn.onclick=()=>{
+      const row=rows.find(x=>x.patchId===btn.dataset.highlightFea);if(row)onHighlightMapping(row,"FEA");
+    });
   }
 
   function renderMfg(){
     if(!$("suiteMfgSummary"))return;
-    const m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation);
-    $("suiteMfgSummary").innerHTML=`Manufacturing <b class="${statusClass(m.status)}">${m.status}</b> · QC/NDT <b class="${statusClass(q.status)}">${q.status}</b> · Validation <b class="${statusClass(v.status)}">${v.status}</b>`;
+    const m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),layup=layupInstructionState();
+    $("suiteMfgSummary").innerHTML=
+      `Manufacturing <b class="${statusClass(m.status)}">${m.status}</b> · Layup instructions <b class="${statusClass(layup.status)}">${layup.status}</b> · QC/NDT <b class="${statusClass(q.status)}">${q.status}</b> · Validation <b class="${statusClass(v.status)}">${v.status}</b><br>`+
+      `<span class="suite-mini">Layup rows ${layup.rows.length} · incomplete ${layup.incompleteCount}</span>`;
+    if($("suiteLayupRows"))$("suiteLayupRows").innerHTML=layup.rows.length?layup.rows.map(r=>`<div class="suite-row"><span>${r.patchId} ${r.side}</span><span>#${r.layupOrder} ${r.plyId}</span><span>${r.plyCutId||"CUT ID ?"}</span><span class="${statusClass(r.status)}">${r.status}</span><span>${r.missing.join(", ")||"—"}</span></div>`).join(""):`<div class="suite-empty">No layup instruction rows yet.</div>`;
   }
 
   function renderBom(){
