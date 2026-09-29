@@ -22,6 +22,7 @@
       <div class="motto-sub">ENGINEERED FOR ENDURANCE</div>
     </div>
     <div class="header-right">
+      <button id="openPlyArchitectureStudio" type="button" class="analysis-launch ply-architecture-launch">PLY ARCHITECTURE ↗</button>
       <button id="openAnalysisStudio" type="button" class="analysis-launch">ANALYSIS STUDIO ↗</button>
       <div class="authority-selector">
         <span>AUTHORITY VIEW</span>
@@ -547,6 +548,40 @@
       </section>
     </aside>
   </main>
+  <section id="plyArchitectureStudio" class="ply-architecture-room" hidden aria-label="VYNDI Ply Architecture Studio">
+    <header class="room-header">
+      <div><strong>VĀYÚ · VYNDI Ply Architecture Studio</strong><small>Controlled Ply Book → patch architecture → OML/IML stack → revision comparison</small></div>
+      <button id="closePlyArchitectureStudio" type="button">✕ CLOSE</button>
+    </header>
+    <div class="ply-arch-toolbar">
+      <div><span>CONTROLLED SOURCE</span><b id="plyArchitectureIdentity">—</b></div>
+      <button id="plyArchitectureRefresh" type="button">Refresh from Ply Book</button>
+      <button id="plyArchitectureExport" type="button">Export architecture JSON</button>
+      <label class="file ply-arch-file">Compare prior Ply Book<input id="plyArchitectureCompareFile" type="file" accept=".json"></label>
+      <button id="plyArchitectureClearCompare" type="button">Clear comparison</button>
+    </div>
+    <div class="ply-arch-body">
+      <div id="plyArchitectureSummary" class="ply-arch-summary"></div>
+      <div class="ply-arch-grid">
+        <aside class="ply-arch-patches">
+          <div class="ply-arch-title">Controlled patches</div>
+          <div id="plyArchitecturePatchList"></div>
+        </aside>
+        <main class="ply-arch-detail">
+          <div class="ply-arch-title">OML → IML laminate stack</div>
+          <div id="plyArchitecturePatchMeta" class="ply-arch-meta">No patch selected.</div>
+          <div id="plyArchitectureStack" class="ply-arch-stack"></div>
+          <div class="ply-arch-title">Physical ply sequence</div>
+          <div id="plyArchitectureRows" class="ply-arch-table"></div>
+        </main>
+      </div>
+      <section class="ply-arch-compare">
+        <div class="ply-arch-title">Revision comparison</div>
+        <div id="plyArchitectureDiff"></div>
+      </section>
+      <div class="ply-arch-governance">DEVELOPMENT / NOT RELEASED · This view derives only from the governed Workbench Ply Book. It does not invent material allowables, laminate acceptance, CAD patch geometry, FEA evidence, manufacturing approval or physical validation.</div>
+    </div>
+  </section>
   <section id="analysisStudio" class="analysis-room" hidden aria-label="Engineering analysis studio">
     <header class="room-header"><div><strong>VĀYÚ · Analysis Studio</strong><small>Controlled geometry · solver evidence · physical inspection</small></div><button id="closeAnalysisStudio" type="button">✕ CLOSE</button></header>
     <nav class="room-nav" aria-label="Analysis disciplines"><button class="room-tab active" data-room="failure">FAILURE & HOTSPOTS</button><button class="room-tab" data-room="fea">FEA</button><button class="room-tab" data-room="cfd">CFD</button><button class="room-tab" data-room="ndt">NDT & VALIDATION</button></nav>
