@@ -2,6 +2,7 @@ import * as THREE from "three";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
 import occtimportjs from "occt-import-js";
 import {canonicalMemberId} from "../engines/member-profiles.js";
+import {detectWheelCentreDatums} from "../engines/step-datum.js";
 
 function colorRamp(t){
   t=Math.max(0,Math.min(1,t));
@@ -527,14 +528,23 @@ export class StepViewer{
     const axisMap=this.determineAxisMap(raw.map(x=>x.g));
     for(const item of raw)this.remapToVedmAxes(item.g,axisMap);
     const datum=stepAssemblyDatum(raw.map(x=>x.g));
+    const wheelDatum=detectWheelCentreDatums(raw.map(x=>{
+      x.g.computeBoundingBox();
+      const b=x.g.boundingBox;
+      return {min:{x:b.min.x,y:b.min.y,z:b.min.z},max:{x:b.max.x,y:b.max.y,z:b.max.z}};
+    }));
     const targetRear=preview?.nodes?.rear||{x:0,y:0,z:wheelRadius};
-    const targetFront=preview?.nodes?.front||{x:datum.front.x-datum.rear.x,y:0,z:wheelRadius};
-    const sourceAxleZ=(datum.rear.z+datum.front.z)/2;
-    const targetAxleZ=(targetRear.z+targetFront.z)/2;
+    const sourceRear=wheelDatum.status==="DETECTED"?wheelDatum.rear:datum.rear;
+    const sourceFront=wheelDatum.status==="DETECTED"?wheelDatum.front:datum.front;
+    const targetFront=preview?.nodes?.front||{x:sourceFront.x-sourceRear.x,y:0,z:wheelRadius};
+    const dxRear=targetRear.x-sourceRear.x,dxFront=targetFront.x-sourceFront.x;
+    const dzRear=targetRear.z-sourceRear.z,dzFront=targetFront.z-sourceFront.z;
+    const sourceAxleY=(sourceRear.y+sourceFront.y)/2;
+    const targetAxleY=(targetRear.y+targetFront.y)/2;
     this.referenceRoot.position.set(
-      targetRear.x-datum.rear.x,
-      -(datum.box.min.y+datum.box.max.y)/2,
-      targetAxleZ-sourceAxleZ
+      (dxRear+dxFront)/2,
+      targetAxleY-sourceAxleY,
+      (dzRear+dzFront)/2
     );
 
     const componentClasses=new Set();
@@ -572,8 +582,11 @@ export class StepViewer{
       size:sizeMatch?.[1]?.toUpperCase()||null,
       componentClasses:[...componentClasses],
       axisMap,
+      sourceWheelDatums:wheelDatum.status==="DETECTED"?{
+        rear:{...wheelDatum.rear},front:{...wheelDatum.front},wheelbaseMm:wheelDatum.wheelbaseMm
+      }:null,
       alignment:{
-        mode:preview?"AXLE_DATUM_TO_LIVE_PREVIEW":"AXLE_DATUM",
+        mode:preview&&wheelDatum.status==="DETECTED"?"WHEEL_CENTRE_TO_LIVE_PREVIEW":preview?"AXLE_DATUM_TO_LIVE_PREVIEW":"AXLE_DATUM",
         translation:this.referenceRoot.position.toArray()
       }
     };
