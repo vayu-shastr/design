@@ -2,7 +2,7 @@ import {screenPlySamples,adjustmentGuidance} from "./engines/ply-screening.js";
 import {screenLaminateAnalysis} from "./engines/analysis-feed.js";
 
 const $=id=>document.getElementById(id);
-export function initAnalysisStudio({getSource,getSuiteState,getCadStatus}){
+export function initAnalysisStudio({getSource,getSuiteState,getCadStatus,onRecordEvidence=async()=>{}}){
   let importedScreening=null;
   let statusMessage="UNSOLVED · No matching solver ply results loaded.";
   const room=$("analysisStudio");
@@ -20,6 +20,34 @@ export function initAnalysisStudio({getSource,getSuiteState,getCadStatus}){
   }
   function clear(reason="UNSOLVED · Geometry or CAD changed; import matching solver evidence again."){
     importedScreening=null;statusMessage=reason;render();
+  }
+
+  async function screeningEvidenceRecord(data){
+    if(!data)throw new Error("no screening result is available to record");
+    const source=getSource?.()||{},worst=data.worst||data.samples?.[0]||null;
+    const payload={
+      schema:"VYNDI_ANALYSIS_SCREENING_EVIDENCE_V1",
+      sourceType:data.sourceType||"SCREENING",
+      configuration:source.configuration||null,size:source.size||null,cadFile:source.cadFile||null,
+      cadGeometryFingerprint:source.cadSha256||null,
+      meshFingerprint:data.source?.mesh_fingerprint||null,
+      loadCase:data.source?.load_case||null,
+      materialRevision:data.source?.material_revision||null,
+      criteria:["Tsai-Wu","Hashin 2D"],
+      governing:worst?{region:worst.region,ply:worst.ply,elementId:worst.elementId,tsaiWu:worst.tsaiWu,hashin:worst.hashin,direction:worst.direction}:null,
+      peak:data.peak,
+      sampleCount:data.samples?.length||0
+    };
+    const bytes=new TextEncoder().encode(JSON.stringify(payload));
+    const digest=await crypto.subtle.digest("SHA-256",bytes);
+    const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+    return {
+      id:"ANL-"+hash.slice(0,12).toUpperCase(),hash,
+      ref:(data.sourceType||"SCREENING")+" · "+(data.source?.load_case||"current load"),
+      status:"SCREENING_ONLY",
+      note:"Recorded analysis screening; not physical certification or production release evidence.",
+      metadata:payload
+    };
   }
   function render(){
     const data=liveScreening(),fill=$("plyGaugeFill");
@@ -53,6 +81,18 @@ export function initAnalysisStudio({getSource,getSuiteState,getCadStatus}){
     document.querySelectorAll("[data-room-panel]").forEach(p=>p.hidden=p.dataset.roomPanel!==btn.dataset.room);
     render();
   }));
+  $("recordAnalysisEvidence")?.addEventListener("click",async()=>{
+    const out=$("analysisEvidenceStatus");
+    try{
+      const data=liveScreening();
+      const record=await screeningEvidenceRecord(data);
+      await onRecordEvidence(record);
+      if(out)out.textContent=`RECORDED · ${record.id} · SHA-256 ${record.hash.slice(0,16)}… · SCREENING_ONLY`;
+    }catch(err){
+      if(out)out.textContent="Record blocked: "+err.message;
+    }
+  });
+
   $("plyScreenTemplate").addEventListener("click",()=>{
     const source=getSource();
     const template={source:{configuration:source.configuration,size:source.size,cad_file:source.cadFile||"REPLACE_WITH_LOADED_STEP_FILENAME",

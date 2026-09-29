@@ -810,3 +810,72 @@ h3{font-size:10px}
   .header-launchers{flex-wrap:wrap}
   .ply-arch-stack{grid-template-columns:1fr}
 }
+
+
+/* Final composites workflow closure */
+.header-launchers{
+  grid-area:launch;
+  display:flex;
+  align-items:center;
+  min-height:24px;
+}
+.header-launchers>span{
+  font:8px ui-monospace,SFMono-Regular,Consolas,monospace;
+  letter-spacing:.12em;
+  color:#7f9bad;
+  white-space:nowrap;
+}
+.composites-deck{border-color:#45662b;background:linear-gradient(180deg,#0a1b20,#08151d)}
+.composites-tool-strip{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  margin:4px 0 8px;
+}
+.composites-tool-strip button{
+  min-height:34px;
+  padding:7px 8px;
+  border-color:#436a31;
+  background:#102718;
+  color:#d8f4c2;
+  font-size:8px;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+}
+.composites-tool-strip button:hover{border-color:#82bc5b;background:#173722}
+.abd-matrices{margin-top:8px}
+.matrix-block{margin:6px 0;padding:7px;border:1px solid #274859;background:#07151e;border-radius:3px}
+.matrix-block>b{font-size:8px;color:#7ed7ff}
+.matrix-block pre{margin:5px 0 0;overflow:auto;font:8px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;color:#cce2ee}
+.mapping-actions{display:grid;gap:5px;margin-top:7px}
+.mapping-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  gap:5px;
+  align-items:center;
+  padding:6px;
+  border:1px solid #29495a;
+  background:#081720;
+}
+.mapping-row span{min-width:0}
+.mapping-row b,.mapping-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mapping-row b{font-size:8px;color:#d9f0fb}
+.mapping-row small{margin-top:2px;font-size:7px;color:#789bad}
+.mapping-row button{padding:5px 7px;font-size:7px}
+.room-evidence-status{
+  margin-top:9px;
+  padding:8px 10px;
+  border:1px solid #315269;
+  background:#091925;
+  color:#9ab9c9;
+  font:10px ui-monospace,SFMono-Regular,Consolas,monospace;
+}
+#suiteLayupRows{max-height:260px;overflow:auto;margin-bottom:8px}
+@media(max-width:1180px){
+  .composites-tool-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .composites-tool-strip{grid-template-columns:1fr}
+  .mapping-row{grid-template-columns:1fr 1fr}
+  .mapping-row span{grid-column:1/-1}
+}

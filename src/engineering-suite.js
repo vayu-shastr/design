@@ -18,9 +18,11 @@ import {analyseLaminate} from "./engines/laminate.js";
 import controlledMaterials from "../config/materials.json";
 import {qualifyMaterialCard,qualifyMaterialSet} from "./engines/material-qualification.js";
 import {createTorayMaterialImportBundle} from "./integrations/toray-material-adapter.js";
-import {EVIDENCE_DOMAINS,createEvidenceRegistry,addEvidence,evidenceCoverage} from "./engines/evidence-registry.js";
+import {EVIDENCE_DOMAINS,createEvidenceRegistry,addEvidence,upsertEvidence,evidenceCoverage} from "./engines/evidence-registry.js";
 import {exportWorkspaceState,importWorkspaceState} from "./engines/workspace-state.js";
 import {assessWorkstreamClosure} from "./engines/workstream-closure.js";
+import {normalizeVerifiedPatchMapping} from "./engines/patch-mapping.js";
+import {buildLayupInstructions,layupInstructionsToCsv} from "./engines/layup-instructions.js";
 
 const $=id=>document.getElementById(id);
 const num=(id,fallback=0)=>Number($(id)?.value??fallback);
@@ -32,7 +34,7 @@ function download(name,body,type="application/json"){
 function safe(v){return v==null?"—":String(v);}
 function statusClass(v){const s=String(v||"").toUpperCase();return s.includes("PASS")||s.includes("CLEAR")||s.includes("COMPLETE")?"suite-ok":s.includes("FAIL")||s.includes("BLOCK")||s.includes("OVERLAP")?"suite-bad":"suite-warn";}
 
-export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRevision,getConfigurationId,onValidatedFeaResult=()=>{}}){
+export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRevision,getConfigurationId,getCadMeta=()=>null,onValidatedFeaResult=()=>{},onHighlightMapping=()=>{}}){
   let assembly=null,interference=null,toe=null;
   let plyBook=createPlyBook({configurationId:getConfigurationId(),revision:"Rev-1",plies:[]});
   let trace=createTraceGraph();
@@ -40,7 +42,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   let qc=qcRegister([]);
   let validation=createValidationMatrix({configurationId:getConfigurationId()});
   let bom=defaultBikeBom();
-  let comparisonSnapshot=null,cfdResult=null,feaResult=null,simCaseId=null,laminateAnalysis=null,vyndiReceipt=null;
+  let comparisonSnapshot=null,cfdResult=null,feaResult=null,simCaseId=null,laminateAnalysis=null,vyndiReceipt=null,verifiedMappings=null;
   let evidenceRegistry=createEvidenceRegistry([]);
   const patchAreas={},materialDensity={};
   let materialCards={...(controlledMaterials.cards||{})};
@@ -52,7 +54,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       configurationId:getConfigurationId(),
       revision:getRevision(),
       plyBook,trace,manufacturing,qc,validation,bom,
-      comparisonSnapshot,cfdResult,feaResult,laminateAnalysis,vyndiReceipt,evidenceRegistry,
+      comparisonSnapshot,cfdResult,feaResult,laminateAnalysis,vyndiReceipt,verifiedMappings,evidenceRegistry,
       patchAreas:{...patchAreas},materialDensity:{...materialDensity},materialCards
     };
   }
@@ -71,6 +73,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     feaResult=ws.feaResult||null;
     laminateAnalysis=ws.laminateAnalysis||null;
     vyndiReceipt=ws.vyndiReceipt||null;
+    verifiedMappings=ws.verifiedMappings||null;
     evidenceRegistry=ws.evidenceRegistry||createEvidenceRegistry([]);
     Object.keys(patchAreas).forEach(k=>delete patchAreas[k]);
     Object.assign(patchAreas,ws.patchAreas||{});
@@ -120,6 +123,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     return "geo-"+(h>>>0).toString(16).padStart(8,"0");
   }
   function invalidateTraceMappings(reason="geometry changed"){
+    verifiedMappings=null;
+    onHighlightMapping(null,"CLEAR");
     for(const node of trace.nodes.filter(n=>["CAD_PATCH","FEA_SET"].includes(n.kind))){
       trace=setTraceNodeVerification(trace,node.id,{verification:"UNVERIFIED",source:node.source,evidence:reason});
     }
@@ -162,6 +167,24 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     const applicable=architecture.patches.flatMap(p=>["LEFT","RIGHT"].map(side=>({patchId:p.patchId,side,stack:p.stacks?.[side]}))).filter(x=>x.stack?.layers?.length);
     const verified=applicable.length>0&&applicable.every(x=>x.stack.orderStatus==="VERIFIED_OML_TO_IML");
     return {architecture,applicable,verified,status:verified?"VERIFIED":"UNVERIFIED"};
+  }
+
+  function layupInstructionState(){
+    return buildLayupInstructions(plyArchitectureState().architecture,plyBook);
+  }
+
+  function formatMatrix(matrix){
+    if(!Array.isArray(matrix))return "—";
+    return matrix.map(row=>row.map(v=>Number(v).toExponential(4)).join("  ")).join("\n");
+  }
+
+  function recordAnalysisEvidence(record){
+    if(!record?.id)throw new Error("analysis evidence id required");
+    evidenceRegistry=upsertEvidence(evidenceRegistry,{
+      id:record.id,domain:"LAMINATE",type:"ANALYSIS_SCREENING",ref:record.ref||"Analysis Studio",
+      hash:record.hash||null,status:record.status||"SCREENING_ONLY",note:record.note||"",metadata:record.metadata||{}
+    });
+    render();return record.id;
   }
 
   function massState(){
@@ -226,12 +249,15 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       <div class="suite-row"><span>${p.id}</span><span>${p.patchId}</span><span>${p.materialId}</span><span>#${p.layupOrder??"?"} · ${p.orientationDeg}° × ${p.quantity}</span><button data-remove-ply="${p.id}">×</button></div>`).join(""):`<div class="suite-empty">No production ply schedule is assumed. Add controlled plies explicitly.</div>`);
     $("suitePlySummary").innerHTML=`Rows ${sum.totalRows} · ply count ${sum.totalPlyCount} · nominal t ${sum.totalThicknessMm.toFixed(3)} mm · mass ${mass.result.status==="PARTIAL"?"BLOCKED/PARTIAL":mass.roll.totalG.toFixed(1)+" g"} · layup order <b class="${statusClass(arch.status)}">${arch.status}</b>`;
     if($("suiteLaminateAnalysis")&&laminateAnalysis){
-      const A=laminateAnalysis.abd?.A;
-      const gov=laminateAnalysis.governing;
+      const abd=laminateAnalysis.abd||{},gov=laminateAnalysis.governing;
       $("suiteLaminateAnalysis").innerHTML=
-        `CLT status <b class="${statusClass(laminateAnalysis.status)}">${laminateAnalysis.status}</b><br>`+
-        `A11 ${A?Number(A[0][0]).toExponential(3):"—"} · A22 ${A?Number(A[1][1]).toExponential(3):"—"} · A66 ${A?Number(A[2][2]).toExponential(3):"—"}<br>`+
-        `${gov?`Governing ply ${gov.ply} ${gov.face} · FI ${Number(gov.failure.FI).toFixed(3)}`:"Failure index blocked until the selected material cards contain complete controlled strength data and Tsai-Wu F12 where required."}`;
+        `CLT status <b class="${statusClass(laminateAnalysis.status)}">${laminateAnalysis.status}</b> · ${laminateAnalysis.patchId||"—"} ${laminateAnalysis.side||""}<br>`+
+        `${gov?`Governing ply ${gov.ply} ${gov.face} · FI ${Number(gov.failure.FI).toFixed(3)}`:"Failure index blocked until the selected material cards contain complete controlled strength data and Tsai-Wu F12 where required."}`+
+        `<details class="abd-matrices"><summary>Full CLT matrices</summary>`+
+        `<div class="matrix-block"><b>A (N/mm)</b><pre>${formatMatrix(abd.A)}</pre></div>`+
+        `<div class="matrix-block"><b>B (N)</b><pre>${formatMatrix(abd.B)}</pre></div>`+
+        `<div class="matrix-block"><b>D (N·mm)</b><pre>${formatMatrix(abd.D)}</pre></div>`+
+        `<div class="matrix-block"><b>ABD</b><pre>${formatMatrix(abd.ABD)}</pre></div></details>`;
     }
     document.querySelectorAll("[data-remove-ply]").forEach(b=>b.onclick=()=>{plyBook=removePly(plyBook,b.dataset.removePly);laminateAnalysis=null;render();});
   }
@@ -257,13 +283,26 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   function renderTrace(){
     if(!$("suiteTraceSummary"))return;
     const t=traceClosure(trace,{requireVerifiedMappings:true});
-    $("suiteTraceSummary").innerHTML=`<span class="${statusClass(t.status)}">${t.status}</span> · ${t.nodeCount} nodes · ${t.linkCount} links · isolated ${t.isolated.length}<br><span class="suite-mini">Mapping verification: ${t.unverifiedMappings?.length?`${t.unverifiedMappings.length} CAD/FEA mapping item(s) still UNVERIFIED`:"verified mapping evidence present"}</span>`;
+    const rows=verifiedMappings?.mappings||[];
+    $("suiteTraceSummary").innerHTML=
+      `<span class="${statusClass(t.status)}">${t.status}</span> · ${t.nodeCount} nodes · ${t.linkCount} links · isolated ${t.isolated.length}<br>`+
+      `<span class="suite-mini">Mapping verification: ${t.unverifiedMappings?.length?`${t.unverifiedMappings.length} CAD/FEA mapping item(s) still UNVERIFIED`:"verified mapping evidence present"}</span>`+
+      (rows.length?`<div class="mapping-actions">${rows.map(row=>`<div class="mapping-row"><span><b>${row.patchId}</b><small>${row.cadFaceSet} ↔ ${row.feaSet}</small></span><button data-highlight-cad="${row.patchId}">CAD highlight</button><button data-highlight-fea="${row.patchId}">FEA highlight</button></div>`).join("")}</div>`:"");
+    document.querySelectorAll("[data-highlight-cad]").forEach(btn=>btn.onclick=()=>{
+      const row=rows.find(x=>x.patchId===btn.dataset.highlightCad);if(row)onHighlightMapping(row,"CAD");
+    });
+    document.querySelectorAll("[data-highlight-fea]").forEach(btn=>btn.onclick=()=>{
+      const row=rows.find(x=>x.patchId===btn.dataset.highlightFea);if(row)onHighlightMapping(row,"FEA");
+    });
   }
 
   function renderMfg(){
     if(!$("suiteMfgSummary"))return;
-    const m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation);
-    $("suiteMfgSummary").innerHTML=`Manufacturing <b class="${statusClass(m.status)}">${m.status}</b> · QC/NDT <b class="${statusClass(q.status)}">${q.status}</b> · Validation <b class="${statusClass(v.status)}">${v.status}</b>`;
+    const m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),layup=layupInstructionState();
+    $("suiteMfgSummary").innerHTML=
+      `Manufacturing <b class="${statusClass(m.status)}">${m.status}</b> · Layup instructions <b class="${statusClass(layup.status)}">${layup.status}</b> · QC/NDT <b class="${statusClass(q.status)}">${q.status}</b> · Validation <b class="${statusClass(v.status)}">${v.status}</b><br>`+
+      `<span class="suite-mini">Layup rows ${layup.rows.length} · incomplete ${layup.incompleteCount}</span>`;
+    if($("suiteLayupRows"))$("suiteLayupRows").innerHTML=layup.rows.length?layup.rows.map(r=>`<div class="suite-row"><span>${r.patchId} ${r.side}</span><span>#${r.layupOrder} ${r.plyId}</span><span>${r.plyCutId||"CUT ID ?"}</span><span class="${statusClass(r.status)}">${r.status}</span><span>${r.missing.join(", ")||"—"}</span></div>`).join(""):`<div class="suite-empty">No layup instruction rows yet.</div>`;
   }
 
   function renderBom(){
@@ -283,7 +322,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   }
 
   function readiness(){
-    const state=getState(),m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),t=traceClosure(trace,{requireVerifiedMappings:true});
+    const state=getState(),m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),t=traceClosure(trace,{requireVerifiedMappings:true}),layup=layupInstructionState();
     const materialPass=materialQualificationState().usedQualified;
     const architectureVerified=plyArchitectureState().verified;
     const laminatePass=(laminateAnalysis?.status==="PASS"||state.laminate?.status==="SOLVED")&&architectureVerified;
@@ -294,12 +333,12 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       material:materialPass?"PASS":"BLOCKED",
       fea:feaPass?"PASS":"BLOCKED",
       laminate:laminatePass?"PASS":"BLOCKED",
-      manufacturing:m.status,qc:q.status,validation:v.status,traceability:t.status
+      manufacturing:m.status==="PASS"&&layup.status==="COMPLETE"?"PASS":"BLOCKED",qc:q.status,validation:v.status,traceability:t.status
     });
   }
 
   function closureState(){
-    const m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),t=traceClosure(trace,{requireVerifiedMappings:true});
+    const m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),t=traceClosure(trace,{requireVerifiedMappings:true}),layup=layupInstructionState();
     const mass=massState(),br=bomRollup(bom),rr=readiness();
     return assessWorkstreamClosure({
       assemblyReady:Boolean(assembly?.components?.length),
@@ -309,7 +348,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       traceStatus:t.status,
       feaEvidence:Boolean(feaResult),
       cfdEvidence:Boolean(cfdResult),
-      manufacturingStatus:m.status,
+      manufacturingStatus:m.status==="PASS"&&layup.status==="COMPLETE"?"PASS":"OPEN",
       qcStatus:q.status,
       validationStatus:v.status,
       massComplete:mass.result.status!=="PARTIAL"&&mass.roll.totalG>0,
@@ -356,7 +395,14 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
           id:text("suitePlyId"),patchId:text("suitePatchId"),materialId:text("suiteMaterialId"),
           orientationDeg:num("suitePlyOrientation"),thicknessMm:num("suitePlyThickness"),quantity:num("suitePlyQty",1),
           side:text("suitePlySide","BOTH"),layupOrder:text("suitePlyOrder").trim()===""?null:num("suitePlyOrder"),clockingDeg:num("suitePlyClocking"),overlapMm:num("suitePlyOverlap"),
-          termination:text("suitePlyTermination","STAGGERED"),surface:text("suitePlySurface","OML")
+          termination:text("suitePlyTermination","STAGGERED"),surface:text("suitePlySurface","OML"),
+          plyCutId:text("suitePlyCutId"),toolSide:text("suiteToolSide"),layupDatum:text("suiteLayupDatum"),
+          startStationMm:text("suiteStartStation").trim()===""?null:num("suiteStartStation"),
+          endStationMm:text("suiteEndStation").trim()===""?null:num("suiteEndStation"),
+          dropDistanceMm:text("suiteDropDistance").trim()===""?null:num("suiteDropDistance"),
+          staggerPositionMm:text("suiteStaggerPosition").trim()===""?null:num("suiteStaggerPosition"),
+          featherLengthMm:text("suiteFeatherLength").trim()===""?null:num("suiteFeatherLength"),
+          debulkAfter:Boolean($("suiteDebulkAfter")?.checked)
         };
         plyBook=plyBook.plies.some(x=>x.id===p.id)?updatePly(plyBook,p.id,p):addPly(plyBook,p);
         patchAreas[p.patchId]=num("suitePatchArea");
@@ -380,30 +426,47 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
         laminateAnalysis=null;render();
       }catch(err){$("suitePlySummary").textContent="Ply import blocked: "+err.message;}
     });
+    $("suiteMappingTemplate")?.addEventListener("click",()=>{
+      const cad=getCadMeta?.();
+      if(!cad?.geometryFingerprint){$("suiteTraceSummary").textContent="Mapping template blocked: load the controlled STEP first.";return;}
+      const firstPatch=plyArchitectureState().architecture.patches[0]?.patchId||"REPLACE_PATCH_ID";
+      const payload={
+        schema:"VYNDI_PATCH_MAPPING_V1",
+        configurationId:getConfigurationId(),
+        geometryFingerprint:geometryFingerprint(),
+        cadGeometryFingerprint:cad.geometryFingerprint,
+        meshFingerprint:"REPLACE_WITH_SOLVER_MESH_FINGERPRINT",
+        evidenceRef:"REPLACE_WITH_CONTROLLED_MAPPING_EVIDENCE",
+        stepTopology:viewer.getReferenceTopology?.()||[],
+        mappings:[{
+          patchId:firstPatch,
+          cadFaceSet:"REPLACE_WITH_CAD_FACESET_ID",
+          feaSet:"REPLACE_WITH_FEA_SET_ID",
+          stepTargets:[{meshIndex:0,brepFaceIndices:[0],triangleIndices:[]}],
+          feaElementTargets:[{elementId:"REPLACE_ELEMENT_ID",meshIndex:0,triangleIndices:[0]}],
+          note:"Replace example indices with verified mapping evidence; do not submit placeholders."
+        }]
+      };
+      download("VYNDI_patch_mapping_template.json",JSON.stringify(payload,null,2));
+    });
+
     $("suiteTraceMappingFile")?.addEventListener("change",async e=>{
       const f=e.target.files?.[0];if(!f)return;
       try{
-        const payload=JSON.parse(await f.text());
-        if(payload?.schema!=="VYNDI_PATCH_MAPPING_V1")throw new Error("unsupported mapping schema");
-        if(payload.configurationId!==getConfigurationId())throw new Error("mapping configuration mismatch");
-        const currentFingerprint=geometryFingerprint();
-        if(payload.geometryFingerprint!==currentFingerprint)throw new Error("mapping geometry fingerprint does not match current Workbench");
-        if(!String(payload.meshFingerprint||"").trim())throw new Error("meshFingerprint is required");
-        if(!String(payload.evidenceRef||"").trim())throw new Error("evidenceRef is required");
-        if(!Array.isArray(payload.mappings)||!payload.mappings.length)throw new Error("mappings array is required");
-        for(const row of payload.mappings){
-          const patchId=String(row.patchId||"").trim();
-          if(!patchId)throw new Error("mapping patchId is required");
-          const cadId="CAD:"+patchId,feaId="FEA:"+patchId;
+        const normalized=normalizeVerifiedPatchMapping(JSON.parse(await f.text()),{configurationId:getConfigurationId(),geometryFingerprint:geometryFingerprint(),cadGeometryFingerprint:getCadMeta()?.geometryFingerprint||null});
+        for(const row of normalized.mappings){
+          const patchId=row.patchId,cadId="CAD:"+patchId,feaId="FEA:"+patchId;
           if(!trace.nodes.some(n=>n.id===cadId)||!trace.nodes.some(n=>n.id===feaId))throw new Error("mapping references unknown patch "+patchId);
-          if(!String(row.cadFaceSet||"").trim()||!String(row.feaSet||"").trim())throw new Error("cadFaceSet and feaSet are required for "+patchId);
-          trace=setTraceNodeVerification(trace,cadId,{verification:"VERIFIED",source:String(row.cadFaceSet),evidence:payload.evidenceRef});
-          trace=setTraceNodeVerification(trace,feaId,{verification:"VERIFIED",source:String(row.feaSet),evidence:payload.evidenceRef+" · mesh "+payload.meshFingerprint});
-          trace=setTraceLinkVerification(trace,{from:patchId,to:cadId,relation:"APPLIES_TO",verification:"VERIFIED",evidence:payload.evidenceRef});
-          trace=setTraceLinkVerification(trace,{from:cadId,to:feaId,relation:"MESHED_AS",verification:"VERIFIED",evidence:payload.evidenceRef});
+          trace=setTraceNodeVerification(trace,cadId,{verification:"VERIFIED",source:row.cadFaceSet,evidence:normalized.evidenceRef});
+          trace=setTraceNodeVerification(trace,feaId,{verification:"VERIFIED",source:row.feaSet,evidence:normalized.evidenceRef+" · mesh "+normalized.meshFingerprint});
+          trace=setTraceLinkVerification(trace,{from:patchId,to:cadId,relation:"APPLIES_TO",verification:"VERIFIED",evidence:normalized.evidenceRef});
+          trace=setTraceLinkVerification(trace,{from:cadId,to:feaId,relation:"MESHED_AS",verification:"VERIFIED",evidence:normalized.evidenceRef});
         }
+        verifiedMappings=normalized;
+        evidenceRegistry=upsertEvidence(evidenceRegistry,{id:"TRACE:"+normalized.evidenceRef,domain:"TRACEABILITY",type:"PATCH_MAPPING",ref:normalized.evidenceRef,status:"VERIFIED",
+          metadata:{geometryFingerprint:normalized.geometryFingerprint,cadGeometryFingerprint:normalized.cadGeometryFingerprint,meshFingerprint:normalized.meshFingerprint,patches:normalized.mappings.map(x=>x.patchId)}});
         render();
-      }catch(err){$("suiteTraceSummary").textContent="Trace mapping blocked: "+err.message;}
+      }catch(err){verifiedMappings=null;onHighlightMapping(null,"CLEAR");$("suiteTraceSummary").textContent="Trace mapping blocked: "+err.message;}
       finally{e.target.value="";}
     });
     $("suiteMaterialFile")?.addEventListener("change",async e=>{
@@ -441,6 +504,12 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       }catch(err){laminateAnalysis=null;$("suiteLaminateAnalysis").textContent="Laminate solve blocked: "+err.message;}
     });
 
+    $("suiteExportLayupCsv")?.addEventListener("click",()=>{
+      const plan=layupInstructionState();download("VYNDI_layup_instructions.csv",layupInstructionsToCsv(plan),"text/csv");
+    });
+    $("suiteExportLayupJson")?.addEventListener("click",()=>{
+      const plan=layupInstructionState();download("VYNDI_layup_instructions.json",JSON.stringify(plan,null,2));
+    });
     if($("suiteMfgStage"))$("suiteMfgStage").innerHTML=MANUFACTURING_STAGES.map(x=>`<option>${x}</option>`).join("");
     $("suiteSetMfg")?.addEventListener("click",()=>{
       try{
@@ -578,14 +647,14 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     $("suiteExportEvidence")?.addEventListener("click",()=>{
       const mass=massState(),packet=buildEvidencePacket({
         configurationId:getConfigurationId(),revision:getRevision(),geometry:snapshot(),
-        assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook),analysis:laminateAnalysis},
-        manufacturing,qc,validation,cfd:cfdResult,traceability:trace,bom,mass,readiness:readiness()
+        assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook),analysis:laminateAnalysis,layupInstructions:layupInstructionState()},
+        manufacturing,qc,validation,cfd:cfdResult,traceability:{graph:trace,verifiedMappings},bom,mass,readiness:readiness()
       });
       download("VYNDI_engineering_evidence.json",JSON.stringify(packet,null,2));
     });
     $("suitePushEvidence")?.addEventListener("click",async()=>{
       try{
-        const mass=massState(),packet=buildEvidencePacket({configurationId:getConfigurationId(),revision:getRevision(),geometry:snapshot(),assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook),analysis:laminateAnalysis},manufacturing,qc,validation,cfd:cfdResult,traceability:trace,bom,mass,readiness:readiness()});
+        const mass=massState(),packet=buildEvidencePacket({configurationId:getConfigurationId(),revision:getRevision(),geometry:snapshot(),assembly,clearance:{interference,toe},laminate:{plyBook,summary:summarizePlyBook(plyBook),analysis:laminateAnalysis,layupInstructions:layupInstructionState()},manufacturing,qc,validation,cfd:cfdResult,traceability:{graph:trace,verifiedMappings},bom,mass,readiness:readiness()});
         const client=new VyndiOsEvidenceClient({baseUrl:text("suiteVyndiUrl"),token:text("suiteVyndiToken")});
         const receipt=await client.push(packet);
         if(!receipt?.receiptId||receipt.fingerprint!==packet.fingerprint)throw new Error("VYNDI OS receipt verification failed");
@@ -598,8 +667,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
 
   restoreWorkspace();
   wire();refreshGeometry();
-  return {refreshGeometry,render,getState:()=>({
-    assembly,interference,toe,plyBook,laminateAnalysis,trace,manufacturing,qc,validation,bom,
-    cfdResult,feaResult,evidenceRegistry,vyndiReceipt,patchAreas:{...patchAreas},materialDensity:{...materialDensity},materialCards:{...materialCards},readiness:readiness(),closure:closureState(),lastGeometryFingerprint
+  return {refreshGeometry,render,recordAnalysisEvidence,invalidateTraceMappings,getState:()=>({
+    assembly,interference,toe,plyBook,laminateAnalysis,trace,verifiedMappings,manufacturing,qc,validation,bom,
+    cfdResult,feaResult,evidenceRegistry,vyndiReceipt,layupInstructions:layupInstructionState(),patchAreas:{...patchAreas},materialDensity:{...materialDensity},materialCards:{...materialCards},readiness:readiness(),closure:closureState(),lastGeometryFingerprint
   })};
 }

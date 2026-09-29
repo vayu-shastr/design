@@ -49,7 +49,7 @@ const DEFAULT_STEP_ASSET=(import.meta.env.BASE_URL||"/")+"cad/VELOXIS_R539_EK75_
 
 const viewer=new StepViewer($("viewport"),{
   onSelect:sel=>{
-    $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\n\nClick another component to change selection.`;
+    $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\nTRIANGLE INDEX: ${sel.triangleIndex??"n/a"}\nB-REP FACE INDEX: ${sel.brepFaceIndex??"n/a"}\n\nUse these indices only with the exact loaded STEP SHA-256.`;
     if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.memberGroup||sel.name);
     if(sel.kind==="DATUM_POINT"&&sel.datumKey){
       selectedDatum=sel.datumKey;
@@ -1102,7 +1102,11 @@ document.querySelectorAll("[data-view]").forEach(btn=>btn.addEventListener("clic
 
 function registerStepReference(fileName,r,{bundled=false}={}){
   stepLoaded=true;
+  const priorMapping=engineeringSuite?.getState?.().verifiedMappings||null;
   stepReferenceMeta={...r,fileName,size:r.size||null,bundled};
+  if(priorMapping?.cadGeometryFingerprint&&priorMapping.cadGeometryFingerprint!==r.geometryFingerprint){
+    engineeringSuite?.invalidateTraceMappings?.("loaded STEP SHA-256 changed");
+  }
   resultPayload=null;
   resultRegistry.clear();
   analysisStudio?.clear("UNSOLVED · CAD source changed; import matching solver data again.");
@@ -1287,7 +1291,7 @@ function activateStage(name,label){
     geometry:()=>{setAnalysisView("structure");focusPanel("geometryPanel");},
     clearance:()=>{setAnalysisView("clearance");focusPanel("clearanceCard");},
     structure:()=>{setAnalysisView("structure");focusPanel("structurePanel");},
-    laminate:()=>{setAnalysisView("laminate");focusPanel("tubeEngineeringPanel");},
+    laminate:()=>{setAnalysisView("laminate");focusPanel("compositesControlDeck");},
     manufacturing:()=>{setAnalysisView("structure");focusPanel("manufacturingEvidencePanel");},
     validation:()=>{setAnalysisView("validation");focusPanel("validationPanel");}
   };
@@ -1306,6 +1310,16 @@ function setupDashboardShell(){
   document.querySelectorAll(".analysis-tab").forEach(btn=>{
     btn.addEventListener("click",()=>setAnalysisView(btn.dataset.panel));
   });
+  const openCompositeDetail=(detailId,targetId=detailId)=>{
+    setAnalysisView("laminate");
+    const details=$(detailId);if(details)details.open=true;
+    focusPanel(targetId);
+  };
+  $("compositesPlyBookBtn")?.addEventListener("click",()=>openCompositeDetail("compositesPlyDetails","suitePlyRows"));
+  $("compositesMaterialsBtn")?.addEventListener("click",()=>openCompositeDetail("compositesPlyDetails","suiteMaterialQualification"));
+  $("compositesCltBtn")?.addEventListener("click",()=>openCompositeDetail("compositesPlyDetails","suiteLaminateAnalysis"));
+  $("compositesTraceBtn")?.addEventListener("click",()=>openCompositeDetail("compositesPlyDetails","suiteTraceSummary"));
+  $("compositesLayupBtn")?.addEventListener("click",()=>openCompositeDetail("compositesManufacturingDetails","suiteLayupRows"));
   document.querySelectorAll("[data-quick-size]").forEach(btn=>btn.addEventListener("click",()=>loadSize(btn.dataset.quickSize)));
   document.querySelectorAll("[data-quick-tyre]").forEach(btn=>btn.addEventListener("click",()=>{
     const value=Number(btn.dataset.quickTyre);
@@ -1363,6 +1377,21 @@ engineeringSuite=initEngineeringSuite({
   getState:()=>state,
   getRevision:()=>authorityRevision,
   getConfigurationId:()=>baseline.configuration_id,
+  getCadMeta:()=>stepReferenceMeta,
+  onHighlightMapping:(row,mode)=>{
+    if(!row||mode==="CLEAR"){viewer.clearMappingHighlight();return;}
+    if(state.cad.status!=="SOLVED"){
+      $("selection").textContent="MAPPING HIGHLIGHT BLOCKED\nMatching controlled STEP is not current.";
+      return;
+    }
+    viewer.setResultMode(false);
+    viewer.setReferenceMode("PRIMARY");
+    const result=mode==="FEA"
+      ?viewer.highlightFeaElementTargets(row.feaElementTargets,{label:`${row.patchId} · ${row.feaSet}`})
+      :viewer.highlightStepTargets(row.stepTargets,{label:`${row.patchId} · ${row.cadFaceSet}`});
+    $("selection").textContent=`${mode} MAPPING · ${row.patchId}\n${mode==="FEA"?row.feaSet:row.cadFaceSet}\nOVERLAYS: ${result.applied}\n\nOnly verified mapping targets are shown.`;
+    viewer.setView("SIDE");
+  },
   onValidatedFeaResult:(payload,label)=>{
     markSolved(state,"fea",{source:label||"validated FEA result",at:new Date().toISOString()});
     if(payload?.field&&payload?.source&&Array.isArray(payload?.meshes)){
@@ -1374,7 +1403,8 @@ engineeringSuite=initEngineeringSuite({
 analysisStudio=initAnalysisStudio({
   getSource:()=>({configuration:baseline.configuration_id,size,cadFile:stepReferenceMeta?.fileName||null,cadSha256:stepReferenceMeta?.geometryFingerprint||null}),
   getSuiteState:()=>engineeringSuite?.getState?.(),
-  getCadStatus:()=>state.cad.status
+  getCadStatus:()=>state.cad.status,
+  onRecordEvidence:async record=>engineeringSuite?.recordAnalysisEvidence?.(record)
 });
 plyArchitectureStudio=initPlyArchitectureStudio({
   getSuiteState:()=>engineeringSuite?.getState?.(),
