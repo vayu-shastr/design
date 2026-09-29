@@ -38,6 +38,34 @@ function percentile(values,q){
   return sorted[Math.max(0,Math.min(sorted.length-1,Math.round((sorted.length-1)*q)))];
 }
 
+function triangleOrdinalsFromBrepFaces(brepFaces,faceIndices){
+  const out=[];
+  for(const faceIndex of faceIndices||[]){
+    const face=brepFaces?.[Number(faceIndex)];
+    if(!face||!Number.isInteger(Number(face.first))||!Number.isInteger(Number(face.last)))continue;
+    for(let t=Number(face.first);t<=Number(face.last);t++)out.push(t);
+  }
+  return out;
+}
+
+function subsetGeometryByTriangles(geometry,triangleIndices){
+  const baseIndex=geometry.index?.array||null;
+  const vertexCount=geometry.getAttribute("position")?.count||0;
+  const triangleCount=baseIndex?Math.floor(baseIndex.length/3):Math.floor(vertexCount/3);
+  const valid=[...new Set((triangleIndices||[]).map(Number).filter(t=>Number.isInteger(t)&&t>=0&&t<triangleCount))];
+  if(!valid.length)return null;
+  const indices=[];
+  for(const triangle of valid){
+    if(baseIndex){
+      indices.push(Number(baseIndex[triangle*3]),Number(baseIndex[triangle*3+1]),Number(baseIndex[triangle*3+2]));
+    }else indices.push(triangle*3,triangle*3+1,triangle*3+2);
+  }
+  const g=geometry.clone();
+  g.setIndex(indices);
+  g.computeBoundingBox();g.computeBoundingSphere();
+  return g;
+}
+
 function stepAssemblyDatum(geometries){
   const box=new THREE.Box3();
   const points=[];
@@ -80,6 +108,7 @@ export class StepViewer{
     this.frameSurfaceMeshes=[];
     this.frameSurfaceMap=new Map();
     this.frameWireMeshes=[];
+    this.mappingHighlightMeshes=[];
     this.activeFrameMember="DOWN_TUBE";
     this.frameWireframeEnabled=false;
     this.stepMeta=null;
@@ -95,9 +124,10 @@ export class StepViewer{
     this.toeRoot=new THREE.Group();
     this.loftRoot=new THREE.Group();
     this.frameSurfaceRoot=new THREE.Group();
+    this.mappingHighlightRoot=new THREE.Group();
     this.scene=new THREE.Scene();
     this.scene.background=new THREE.Color(0x0b1118);
-    this.scene.add(this.referenceRoot,this.previewRoot,this.assemblyRoot,this.revisionGhostRoot,this.toeRoot,this.loftRoot,this.frameSurfaceRoot);
+    this.scene.add(this.referenceRoot,this.previewRoot,this.assemblyRoot,this.revisionGhostRoot,this.toeRoot,this.loftRoot,this.frameSurfaceRoot,this.mappingHighlightRoot);
 
     this.camera=new THREE.PerspectiveCamera(38,1,0.1,100000);
     this.camera.up.set(0,0,1);
@@ -151,6 +181,7 @@ export class StepViewer{
   }
 
   clearReference(){
+    this.clearMappingHighlight();
     for(const m of this.meshes){
       this.referenceRoot.remove(m);
       m.geometry.dispose();
@@ -527,7 +558,8 @@ export class StepViewer{
         name:m.name||("STEP mesh "+meshIndex),
         component,
         sourceFile:file.name,
-        kind:"STEP_REFERENCE"
+        kind:"STEP_REFERENCE",
+        brepFaces:Array.isArray(m.brep_faces)?m.brep_faces.map(face=>({first:Number(face.first),last:Number(face.last)})):[]
       };
       this.referenceRoot.add(mesh);
       this.meshes.push(mesh);
@@ -558,6 +590,65 @@ export class StepViewer{
       axisMap,
       alignment:this.stepMeta.alignment
     };
+  }
+
+  clearMappingHighlight(){
+    for(const m of this.mappingHighlightMeshes){
+      this.mappingHighlightRoot.remove(m);
+      m.geometry?.dispose?.();m.material?.dispose?.();
+    }
+    this.mappingHighlightMeshes=[];
+  }
+
+  highlightStepTargets(targets,{label="VERIFIED CAD PATCH",color=0xffc857,opacity=.94}={}){
+    this.clearMappingHighlight();
+    const applied=[];
+    for(const target of targets||[]){
+      const source=this.meshes.find(m=>m.userData.meshIndex===Number(target.meshIndex));
+      if(!source)continue;
+      const fromFaces=triangleOrdinalsFromBrepFaces(source.userData.brepFaces,target.brepFaceIndices||[]);
+      const triangles=[...new Set([...(target.triangleIndices||[]).map(Number),...fromFaces])];
+      const geometry=subsetGeometryByTriangles(source.geometry,triangles);
+      if(!geometry)continue;
+      const material=new THREE.MeshPhysicalMaterial({
+        color,emissive:0x4b3000,emissiveIntensity:.45,metalness:.02,roughness:.25,
+        transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2
+      });
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.userData={name:label,kind:"VERIFIED_CAD_PATCH_HIGHLIGHT",meshIndex:Number(target.meshIndex),triangleIndices:triangles};
+      mesh.position.copy(source.position);mesh.quaternion.copy(source.quaternion);mesh.scale.copy(source.scale);
+      this.mappingHighlightRoot.add(mesh);this.mappingHighlightMeshes.push(mesh);
+      applied.push({meshIndex:Number(target.meshIndex),triangleCount:triangles.length});
+    }
+    return {applied:applied.length,targets:applied};
+  }
+
+  highlightFeaElementTargets(targets,{label="VERIFIED FEA ELEMENTS",color=0xff5f6d,opacity=.96}={}){
+    this.clearMappingHighlight();
+    const byMesh=new Map();
+    for(const target of targets||[]){
+      const meshIndex=Number(target.meshIndex);
+      if(!byMesh.has(meshIndex))byMesh.set(meshIndex,{triangles:[],elementIds:[]});
+      const row=byMesh.get(meshIndex);
+      row.triangles.push(...(target.triangleIndices||[]).map(Number));
+      row.elementIds.push(String(target.elementId||""));
+    }
+    const applied=[];
+    for(const [meshIndex,row] of byMesh){
+      const source=this.meshes.find(m=>m.userData.meshIndex===meshIndex);if(!source)continue;
+      const triangles=[...new Set(row.triangles)];
+      const geometry=subsetGeometryByTriangles(source.geometry,triangles);if(!geometry)continue;
+      const material=new THREE.MeshPhysicalMaterial({
+        color,emissive:0x4a0d14,emissiveIntensity:.5,metalness:.01,roughness:.22,
+        transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3
+      });
+      const mesh=new THREE.Mesh(geometry,material);
+      mesh.userData={name:label,kind:"VERIFIED_FEA_ELEMENT_HIGHLIGHT",meshIndex,elementIds:row.elementIds,triangleIndices:triangles};
+      mesh.position.copy(source.position);mesh.quaternion.copy(source.quaternion);mesh.scale.copy(source.scale);
+      this.mappingHighlightRoot.add(mesh);this.mappingHighlightMeshes.push(mesh);
+      applied.push({meshIndex,triangleCount:triangles.length,elementIds:row.elementIds});
+    }
+    return {applied:applied.length,targets:applied};
   }
 
   setReferenceOpacity(value){
@@ -676,7 +767,7 @@ export class StepViewer{
 
   sceneBox(){
     const referenceObjects=this.referenceMode==="PRIMARY"?this.meshes:[];
-    const objects=[...referenceObjects,...this.previewMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.toeMeshes,...this.loftMeshes,...this.frameSurfaceMeshes];
+    const objects=[...referenceObjects,...this.previewMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.toeMeshes,...this.loftMeshes,...this.frameSurfaceMeshes,...this.mappingHighlightMeshes];
     return objects.length?finiteBox(objects):new THREE.Box3(new THREE.Vector3(-500,-100,0),new THREE.Vector3(500,100,700));
   }
 
@@ -723,6 +814,7 @@ export class StepViewer{
     this.toeRoot.visible=!on;
     this.loftRoot.visible=!on;
     this.frameSurfaceRoot.visible=!on;
+    this.mappingHighlightRoot.visible=true;
     this.referenceRoot.visible=true;
     if(on)this.setReferenceMode("PRIMARY");
   }
