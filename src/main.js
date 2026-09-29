@@ -49,7 +49,7 @@ const DEFAULT_STEP_ASSET=(import.meta.env.BASE_URL||"/")+"cad/VELOXIS_R539_EK75_
 
 const viewer=new StepViewer($("viewport"),{
   onSelect:sel=>{
-    $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\n\nClick another component to change selection.`;
+    $("selection").textContent=`NAME: ${sel.name}\nSOURCE: ${sel.kind}\nMESH INDEX: ${sel.meshIndex??"n/a"}\nTRIANGLE INDEX: ${sel.triangleIndex??"n/a"}\nB-REP FACE INDEX: ${sel.brepFaceIndex??"n/a"}\n\nUse these indices only with the exact loaded STEP SHA-256.`;
     if(sel.kind==="VAEA_FRAME_SURFACE")syncMemberSelection(sel.memberGroup||sel.name);
     if(sel.kind==="DATUM_POINT"&&sel.datumKey){
       selectedDatum=sel.datumKey;
