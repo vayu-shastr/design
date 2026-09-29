@@ -11,6 +11,7 @@ function normalizeEvidence(x){
     id:String(x.id),domain:String(x.domain),type:String(x.type||"DOCUMENT"),
     ref:String(x.ref||""),hash:x.hash?String(x.hash):null,
     status:String(x.status||"ATTACHED"),note:String(x.note||""),
+    metadata:x.metadata&&typeof x.metadata==="object"&&!Array.isArray(x.metadata)?JSON.parse(JSON.stringify(x.metadata)): {},
     createdAt:x.createdAt||new Date().toISOString()
   };
 }
@@ -18,6 +19,11 @@ export function addEvidence(registry,item){
   const row=normalizeEvidence(item);
   if(registry.items.some(x=>x.id===row.id))throw new Error("duplicate evidence id "+row.id);
   return {...registry,items:[...registry.items,row]};
+}
+export function upsertEvidence(registry,item){
+  const row=normalizeEvidence(item);
+  const exists=(registry.items||[]).some(x=>x.id===row.id);
+  return {...registry,items:exists?(registry.items||[]).map(x=>x.id===row.id?row:x):[...(registry.items||[]),row]};
 }
 export function evidenceFor(registry,domain){
   return (registry?.items||[]).filter(x=>x.domain===domain);
