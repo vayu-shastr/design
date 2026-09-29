@@ -24,10 +24,12 @@ function normalizeFeaTarget(row,i){
   if(!Number.isInteger(meshIndex)||meshIndex<0)throw new Error(`feaElementTargets[${i}].meshIndex must be a non-negative integer`);
   return {elementId,meshIndex,triangleIndices:ints(row?.triangleIndices,`feaElementTargets[${i}].triangleIndices`)};
 }
-export function normalizeVerifiedPatchMapping(payload,{configurationId,geometryFingerprint}={}){
+export function normalizeVerifiedPatchMapping(payload,{configurationId,geometryFingerprint,cadGeometryFingerprint}={}){
   if(payload?.schema!=="VYNDI_PATCH_MAPPING_V1")throw new Error("unsupported mapping schema");
   if(text(payload.configurationId)!==text(configurationId))throw new Error("mapping configuration mismatch");
   if(text(payload.geometryFingerprint)!==text(geometryFingerprint))throw new Error("mapping geometry fingerprint does not match current Workbench");
+  if(!text(payload.cadGeometryFingerprint))throw new Error("cadGeometryFingerprint (loaded STEP SHA-256) is required");
+  if(text(cadGeometryFingerprint)&&text(payload.cadGeometryFingerprint)!==text(cadGeometryFingerprint))throw new Error("mapping STEP SHA-256 does not match the loaded CAD");
   if(!text(payload.meshFingerprint))throw new Error("meshFingerprint is required");
   if(!text(payload.evidenceRef))throw new Error("evidenceRef is required");
   if(!Array.isArray(payload.mappings)||!payload.mappings.length)throw new Error("mappings array is required");
@@ -51,6 +53,7 @@ export function normalizeVerifiedPatchMapping(payload,{configurationId,geometryF
     schema:"VYNDI_PATCH_MAPPING_V1",
     configurationId:text(payload.configurationId),
     geometryFingerprint:text(payload.geometryFingerprint),
+    cadGeometryFingerprint:text(payload.cadGeometryFingerprint),
     meshFingerprint:text(payload.meshFingerprint),
     evidenceRef:text(payload.evidenceRef),
     mappings
