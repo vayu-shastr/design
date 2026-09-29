@@ -1,4 +1,5 @@
-const TRACKED_FIELDS=["patchId","materialId","orientationDeg","thicknessMm","quantity","side","surface","clockingDeg","overlapMm","termination"];
+const TRACKED_FIELDS=["patchId","materialId","orientationDeg","thicknessMm","quantity","side","surface","layupOrder","clockingDeg","overlapMm","termination"];
+const SURFACE_RANK={OML:0,MID:1,IML:2};
 
 function finite(v,fallback=0){const n=Number(v);return Number.isFinite(n)?n:fallback;}
 function cleanObject(value){return value&&typeof value==="object"&&!Array.isArray(value)?{...value}:{};}
@@ -13,7 +14,7 @@ export function normalizePlyBookPayload(payload){
       configurationId:String(plyBook.configurationId||"UNSET"),
       revision:String(plyBook.revision||"UNSPECIFIED"),
       status:String(plyBook.status||"DEVELOPMENT"),
-      plies:plyBook.plies.map(p=>({...p}))
+      plies:plyBook.plies.map(p=>({...p,layupOrder:p.layupOrder==null?null:Number(p.layupOrder)}))
     },
     patchAreas:cleanObject(source.patchAreas),
     materialDensity:cleanObject(source.materialDensity)
@@ -32,10 +33,35 @@ function expandLayers(row){
     thicknessMm:finite(row.thicknessMm),
     side:String(row.side||"BOTH"),
     surface:String(row.surface||"OML"),
+    layupOrder:row.layupOrder==null?null:Number(row.layupOrder),
     clockingDeg:finite(row.clockingDeg),
     overlapMm:finite(row.overlapMm),
     termination:String(row.termination||"STAGGERED")
   }));
+}
+
+function buildSideStack(layers,side){
+  const selected=layers.filter(l=>l.side===side||l.side==="BOTH");
+  const rowOrders=new Map();
+  for(const layer of selected){
+    if(!Number.isInteger(layer.layupOrder)||layer.layupOrder<1){
+      return {side,layers:selected,orderStatus:"UNVERIFIED",orderReason:"Every applicable ply row requires a positive integer layupOrder before OML→IML order is governed."};
+    }
+    const prior=rowOrders.get(layer.layupOrder);
+    if(prior&&prior!==layer.sourcePlyId){
+      return {side,layers:selected,orderStatus:"UNVERIFIED",orderReason:`layupOrder ${layer.layupOrder} is assigned to multiple ply rows.`};
+    }
+    rowOrders.set(layer.layupOrder,layer.sourcePlyId);
+  }
+  const ordered=[...selected].sort((a,b)=>a.layupOrder-b.layupOrder||a.sequenceWithinPly-b.sequenceWithinPly||a.sourcePlyId.localeCompare(b.sourcePlyId));
+  if(!ordered.length)return {side,layers:ordered,orderStatus:"EMPTY",orderReason:"No plies apply to this side."};
+  const ranks=ordered.map(l=>SURFACE_RANK[l.surface]);
+  const surfaceKnown=ranks.every(Number.isFinite);
+  const monotonic=surfaceKnown&&ranks.every((r,i)=>i===0||r>=ranks[i-1]);
+  if(!surfaceKnown||ordered[0].surface!=="OML"||ordered.at(-1).surface!=="IML"||!monotonic){
+    return {side,layers:ordered,orderStatus:"UNVERIFIED",orderReason:"Explicit layupOrder exists, but surface progression must run monotonically from OML through optional MID plies to IML."};
+  }
+  return {side,layers:ordered,orderStatus:"VERIFIED_OML_TO_IML",orderReason:"Explicit layupOrder and OML→MID→IML surface progression verified."};
 }
 
 export function buildPlyArchitecture(book,{patchAreas={},materialDensity={}}={}){
@@ -59,7 +85,8 @@ export function buildPlyArchitecture(book,{patchAreas={},materialDensity={}}={})
     ...p,
     nominalThicknessMm:Number(p.nominalThicknessMm.toFixed(6)),
     areaMm2:Number.isFinite(Number(patchAreas[p.patchId]))?Number(patchAreas[p.patchId]):null,
-    materials:[...p.materials],surfaces:[...p.surfaces],sides:[...p.sides],terminations:[...p.terminations]
+    materials:[...p.materials],surfaces:[...p.surfaces],sides:[...p.sides],terminations:[...p.terminations],
+    stacks:{LEFT:buildSideStack(p.layers,"LEFT"),RIGHT:buildSideStack(p.layers,"RIGHT")}
   }));
   return {
     schema:"VYNDI_PLY_ARCHITECTURE_V1",
