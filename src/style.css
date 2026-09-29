@@ -737,3 +737,22 @@ h3{font-size:10px}
   .ply-arch-grid{grid-template-columns:240px minmax(500px,1fr)}
   .ply-arch-summary{grid-template-columns:repeat(2,1fr)}
 }
+
+
+/* Bottom-accessibility hardening: every primary workbench column owns its scroll. */
+.dashboard-shell{min-height:0}
+.left-rail,.right-rail,.centre-stage{min-height:0}
+.left-rail,.right-rail{
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding-bottom:48px;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+.centre-stage{
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding-bottom:48px;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
