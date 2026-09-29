@@ -2,7 +2,7 @@ import {buildPlyArchitecture,comparePlyArchitectures,normalizePlyBookPayload} fr
 
 const $=id=>document.getElementById(id);
 const angleLabel=a=>Number(a)>0?`+${Number(a)}°`:`${Number(a)}°`;
-const safe=v=>v==null||v===""?"—":String(v);
+const esc=v=>String(v??"").replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\'":"&#39;"}[c]));
 
 function download(name,body,type="application/json"){
   const blob=new Blob([body],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -36,8 +36,8 @@ export function initPlyArchitectureStudio({getSuiteState,getRevision,getConfigur
       return;
     }
     host.innerHTML=architecture.patches.map(p=>`
-      <button type="button" class="ply-arch-patch ${p.patchId===selectedPatchId?"active":""}" data-ply-arch-patch="${p.patchId}">
-        <span><b>${p.patchId}</b><small>${p.layers.length} physical plies · ${p.nominalThicknessMm.toFixed(3)} mm</small></span>
+      <button type="button" class="ply-arch-patch ${p.patchId===selectedPatchId?"active":""}" data-ply-arch-patch="${esc(p.patchId)}">
+        <span><b>${esc(p.patchId)}</b><small>${p.layers.length} physical plies · ${p.nominalThicknessMm.toFixed(3)} mm</small></span>
         <em>${Object.entries(p.orientationCounts).map(([a,n])=>`${angleLabel(a)}×${n}`).join(" · ")}</em>
       </button>`).join("");
     host.querySelectorAll("[data-ply-arch-patch]").forEach(btn=>btn.addEventListener("click",()=>{
@@ -55,16 +55,16 @@ export function initPlyArchitectureStudio({getSuiteState,getRevision,getConfigur
       rows.innerHTML="";
       return;
     }
-    meta.innerHTML=`<b>${patch.patchId}</b> · ${patch.layers.length} physical plies · nominal ${patch.nominalThicknessMm.toFixed(3)} mm · area ${patch.areaMm2==null?"not governed":patch.areaMm2.toFixed(0)+" mm²"}<br>Materials: ${patch.materials.join(", ")||"—"} · surfaces: ${patch.surfaces.join(", ")||"—"} · terminations: ${patch.terminations.join(", ")||"—"}`;
+    meta.innerHTML=`<b>${esc(patch.patchId)}</b> · ${patch.layers.length} physical plies · nominal ${patch.nominalThicknessMm.toFixed(3)} mm · area ${patch.areaMm2==null?"not governed":patch.areaMm2.toFixed(0)+" mm²"}<br>Materials: ${patch.materials.map(esc).join(", ")||"—"} · surfaces: ${patch.surfaces.map(esc).join(", ")||"—"} · terminations: ${patch.terminations.map(esc).join(", ")||"—"}`;
     stack.innerHTML=`
       <div class="ply-stack-face">OML</div>
       <div class="ply-stack-layers">${patch.layers.map((l,i)=>`
-        <div class="ply-stack-layer ${layerClass(l.orientationDeg)}" title="${l.layerId} · ${angleLabel(l.orientationDeg)} · ${l.materialId} · ${l.thicknessMm} mm">
-          <span>${i+1}</span><b>${angleLabel(l.orientationDeg)}</b><small>${l.sourcePlyId} · ${l.thicknessMm.toFixed(3)} mm</small>
+        <div class="ply-stack-layer ${layerClass(l.orientationDeg)}" title="${esc(l.layerId)} · ${angleLabel(l.orientationDeg)} · ${esc(l.materialId)} · ${l.thicknessMm} mm">
+          <span>${i+1}</span><b>${angleLabel(l.orientationDeg)}</b><small>${esc(l.sourcePlyId)} · ${l.thicknessMm.toFixed(3)} mm</small>
         </div>`).join("")}</div>
       <div class="ply-stack-face">IML</div>`;
     rows.innerHTML=`<div class="ply-arch-row ply-arch-head"><span>Layer</span><span>Ply</span><span>Material</span><span>Angle</span><span>t</span><span>Side</span><span>Surface</span><span>Termination</span></div>`+
-      patch.layers.map((l,i)=>`<div class="ply-arch-row"><span>${i+1}</span><span>${l.sourcePlyId}</span><span>${l.materialId}</span><span>${angleLabel(l.orientationDeg)}</span><span>${l.thicknessMm.toFixed(3)}</span><span>${l.side}</span><span>${l.surface}</span><span>${l.termination}</span></div>`).join("");
+      patch.layers.map((l,i)=>`<div class="ply-arch-row"><span>${i+1}</span><span>${esc(l.sourcePlyId)}</span><span>${esc(l.materialId)}</span><span>${angleLabel(l.orientationDeg)}</span><span>${l.thicknessMm.toFixed(3)}</span><span>${esc(l.side)}</span><span>${esc(l.surface)}</span><span>${esc(l.termination)}</span></div>`).join("");
   }
 
   function renderDiff(current){
@@ -78,9 +78,9 @@ export function initPlyArchitectureStudio({getSuiteState,getRevision,getConfigur
     host.innerHTML=`
       <div class="ply-arch-diff-head"><b>${diff.referenceRevision} → ${diff.currentRevision}</b><span class="${diff.status==="UNCHANGED"?"suite-ok":"suite-warn"}">${diff.status}</span></div>
       <div class="ply-arch-diff-grid">
-        <div><b>${diff.added.length}</b><span>added</span><small>${diff.added.map(x=>x.id).join(", ")||"none"}</small></div>
-        <div><b>${diff.removed.length}</b><span>removed</span><small>${diff.removed.map(x=>x.id).join(", ")||"none"}</small></div>
-        <div><b>${diff.changed.length}</b><span>changed</span><small>${diff.changed.map(x=>x.id+" ["+x.fields.join(", ")+"]").join(" · ")||"none"}</small></div>
+        <div><b>${diff.added.length}</b><span>added</span><small>${diff.added.map(x=>esc(x.id)).join(", ")||"none"}</small></div>
+        <div><b>${diff.removed.length}</b><span>removed</span><small>${diff.removed.map(x=>esc(x.id)).join(", ")||"none"}</small></div>
+        <div><b>${diff.changed.length}</b><span>changed</span><small>${diff.changed.map(x=>esc(x.id)+" ["+x.fields.map(esc).join(", ")+"]").join(" · ")||"none"}</small></div>
       </div>`;
   }
 
