@@ -1,29 +1,45 @@
 import {screenPlySamples,adjustmentGuidance} from "./engines/ply-screening.js";
+import {screenLaminateAnalysis} from "./engines/analysis-feed.js";
 
 const $=id=>document.getElementById(id);
 export function initAnalysisStudio({getSource,getSuiteState,getCadStatus}){
-  let screening=null;
+  let importedScreening=null;
+  let statusMessage="UNSOLVED · No matching solver ply results loaded.";
   const room=$("analysisStudio");
+
+  function liveScreening(){
+    if(importedScreening)return importedScreening;
+    const suite=getSuiteState?.()||{};
+    if(suite.feaResult?.plies&&suite.feaResult?.source){
+      try{return {...screenPlySamples(suite.feaResult,getSource()),sourceType:"FEA"};}catch{}
+    }
+    if(suite.laminateAnalysis){
+      try{return screenLaminateAnalysis(suite.laminateAnalysis,{loadCase:"CLT current load vector",materialRevision:"CURRENT_WORKBENCH"});}catch{}
+    }
+    return null;
+  }
   function clear(reason="UNSOLVED · Geometry or CAD changed; import matching solver evidence again."){
-    screening=null;
-    $("plyScreenStatus").textContent=reason;
-    render();
+    importedScreening=null;statusMessage=reason;render();
   }
   function render(){
-    const data=screening,fill=$("plyGaugeFill");
+    const data=liveScreening(),fill=$("plyGaugeFill");
+    if(!importedScreening&&data?.sourceType==="CLT")statusMessage="CLT SCREENING · Live Workbench laminate stresses are feeding this view directly. No 3D hotspot is implied.";
+    else if(!importedScreening&&data?.sourceType==="FEA")statusMessage="FEA SCREENING · Live accepted ply-local solver evidence is feeding this view.";
+    $("plyScreenStatus").textContent=statusMessage;
     $("plyGaugeValue").textContent=data?data.peak.toFixed(3):"—";
     fill.style.width=data?`${Math.max(0,Math.min(100,data.peak/1.2*100))}%`:"0%";
     $("plyGaugeCaption").textContent=data
-      ?`Tsai–Wu ${Math.max(...data.samples.map(x=>x.tsaiWu)).toFixed(3)} · Hashin ${Math.max(...data.samples.map(x=>x.hashin)).toFixed(3)} · ${data.source.load_case} · ${data.peak>=1?"initiation threshold exceeded":data.peak>=.8?"above 0.80 review target":"below 0.80 review target"}. Screening only.`
-      :"Awaiting solver evidence. 0.80 is a review target, not a design optimum.";
+      ?`${data.sourceType||"IMPORTED"} · Tsai–Wu ${Math.max(...data.samples.map(x=>x.tsaiWu)).toFixed(3)} · Hashin ${Math.max(...data.samples.map(x=>x.hashin)).toFixed(3)} · ${data.source.load_case} · ${data.peak>=1?"initiation threshold exceeded":data.peak>=.8?"above 0.80 review target":"below 0.80 review target"}. Screening only.`
+      :"Awaiting solver or CLT evidence. 0.80 is a review target, not a design optimum.";
     const hotspots=$("plyHotspots");
     if(data)hotspots.replaceChildren(...data.samples.slice(0,20).map((p,i)=>{
       const div=document.createElement("div");div.className="room-hotspot";
-      div.textContent=`${i+1}. ${p.region} · ply ${p.ply} · element ${p.elementId} · σ₁ ${p.stress.sigma1.toFixed(1)} / σ₂ ${p.stress.sigma2.toFixed(1)} / τ₁₂ ${p.stress.tau12.toFixed(1)} MPa · TW ${p.tsaiWu.toFixed(3)} / Hashin ${p.hashin.toFixed(3)} (${p.direction})`;
+      const face=p.face?"face "+p.face+" · ":"";
+      div.textContent=`${i+1}. ${p.region} · ply ${p.ply} · ${face}element ${p.elementId} · σ₁ ${p.stress.sigma1.toFixed(1)} / σ₂ ${p.stress.sigma2.toFixed(1)} / τ₁₂ ${p.stress.tau12.toFixed(1)} MPa · TW ${p.tsaiWu.toFixed(3)} / Hashin ${p.hashin.toFixed(3)} (${p.direction})`;
       return div;
     }));
     else hotspots.textContent="No region, element or ply established.";
-    $("plyAdjustment").textContent=adjustmentGuidance(data?.worst);
+    $("plyAdjustment").textContent=adjustmentGuidance(data?.worst)+(data?.sourceType==="CLT"?" CLT has no verified STEP/mesh location; use FEA mapping before geometric hotspot action.":"");
     const suite=getSuiteState?.()||{};
     $("roomFeaState").textContent=`FEA: ${suite.feaResult?"solver result present for review":"no accepted solver result"} · CLT: ${suite.laminateAnalysis?.status||"not solved"} · CAD: ${getCadStatus()}.`;
     $("roomCfdState").textContent=`CFD: ${suite.cfdResult?.rows?.length??0} imported rows; flow solution and test correlation require independent review.`;
@@ -50,9 +66,8 @@ export function initAnalysisStudio({getSource,getSuiteState,getCadStatus}){
     const file=e.target.files?.[0];if(!file)return;
     try{
       if(getCadStatus()!=="SOLVED")throw new Error("Matching CAD must be loaded and current");
-      const result=screenPlySamples(JSON.parse(await file.text()),getSource());
-      screening=result;
-      $("plyScreenStatus").textContent=`SCREENING · ${file.name} · ${result.samples.length} ply samples; supplier allowables and solver mesh mapping require engineering review.`;
+      importedScreening={...screenPlySamples(JSON.parse(await file.text()),getSource()),sourceType:"IMPORTED_FEA"};
+      statusMessage=`SCREENING · ${file.name} · ${importedScreening.samples.length} ply samples; supplier allowables and solver mesh mapping require engineering review.`;
       render();
     }catch(err){clear(`IMPORT BLOCKED · ${err.message}`);}
     finally{e.target.value="";}
