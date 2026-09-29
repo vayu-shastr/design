@@ -34,7 +34,7 @@ function download(name,body,type="application/json"){
 function safe(v){return v==null?"—":String(v);}
 function statusClass(v){const s=String(v||"").toUpperCase();return s.includes("PASS")||s.includes("CLEAR")||s.includes("COMPLETE")?"suite-ok":s.includes("FAIL")||s.includes("BLOCK")||s.includes("OVERLAP")?"suite-bad":"suite-warn";}
 
-export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRevision,getConfigurationId,onValidatedFeaResult=()=>{},onHighlightMapping=()=>{}}){
+export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRevision,getConfigurationId,getCadMeta=()=>null,onValidatedFeaResult=()=>{},onHighlightMapping=()=>{}}){
   let assembly=null,interference=null,toe=null;
   let plyBook=createPlyBook({configurationId:getConfigurationId(),revision:"Rev-1",plies:[]});
   let trace=createTraceGraph();
@@ -429,7 +429,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     $("suiteTraceMappingFile")?.addEventListener("change",async e=>{
       const f=e.target.files?.[0];if(!f)return;
       try{
-        const normalized=normalizeVerifiedPatchMapping(JSON.parse(await f.text()),{configurationId:getConfigurationId(),geometryFingerprint:geometryFingerprint()});
+        const normalized=normalizeVerifiedPatchMapping(JSON.parse(await f.text()),{configurationId:getConfigurationId(),geometryFingerprint:geometryFingerprint(),cadGeometryFingerprint:getCadMeta()?.geometryFingerprint||null});
         for(const row of normalized.mappings){
           const patchId=row.patchId,cadId="CAD:"+patchId,feaId="FEA:"+patchId;
           if(!trace.nodes.some(n=>n.id===cadId)||!trace.nodes.some(n=>n.id===feaId))throw new Error("mapping references unknown patch "+patchId);
@@ -440,7 +440,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
         }
         verifiedMappings=normalized;
         evidenceRegistry=upsertEvidence(evidenceRegistry,{id:"TRACE:"+normalized.evidenceRef,domain:"TRACEABILITY",type:"PATCH_MAPPING",ref:normalized.evidenceRef,status:"VERIFIED",
-          metadata:{geometryFingerprint:normalized.geometryFingerprint,meshFingerprint:normalized.meshFingerprint,patches:normalized.mappings.map(x=>x.patchId)}});
+          metadata:{geometryFingerprint:normalized.geometryFingerprint,cadGeometryFingerprint:normalized.cadGeometryFingerprint,meshFingerprint:normalized.meshFingerprint,patches:normalized.mappings.map(x=>x.patchId)}});
         render();
       }catch(err){verifiedMappings=null;onHighlightMapping(null,"CLEAR");$("suiteTraceSummary").textContent="Trace mapping blocked: "+err.message;}
       finally{e.target.value="";}
@@ -643,7 +643,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
 
   restoreWorkspace();
   wire();refreshGeometry();
-  return {refreshGeometry,render,recordAnalysisEvidence,getState:()=>({
+  return {refreshGeometry,render,recordAnalysisEvidence,invalidateTraceMappings,getState:()=>({
     assembly,interference,toe,plyBook,laminateAnalysis,trace,verifiedMappings,manufacturing,qc,validation,bom,
     cfdResult,feaResult,evidenceRegistry,vyndiReceipt,layupInstructions:layupInstructionState(),patchAreas:{...patchAreas},materialDensity:{...materialDensity},materialCards:{...materialCards},readiness:readiness(),closure:closureState(),lastGeometryFingerprint
   })};
