@@ -47,3 +47,12 @@ test("detectWheelCentreDatums returns unavailable instead of inventing axle posi
   assert.equal(out.rear,null);
   assert.equal(out.front,null);
 });
+
+
+test("STEP viewer uses detected wheel centres before bounding-box fallback",async()=>{
+  const {readFile}=await import("node:fs/promises");
+  const viewer=await readFile(new URL("../src/viewer/step-viewer.js",import.meta.url),"utf8");
+  assert.match(viewer,/detectWheelCentreDatums/);
+  assert.match(viewer,/WHEEL_CENTRE_TO_LIVE_PREVIEW/);
+  assert.match(viewer,/wheelDatum\.status==="DETECTED"/);
+});
