@@ -22,6 +22,7 @@ import {StepViewer} from "./viewer/step-viewer.js";
 import {VayuBridge} from "./integrations/bridge-client.js";
 import {initEngineeringSuite} from "./engineering-suite.js";
 import {initAnalysisStudio} from "./analysis-studio.js";
+import {initPlyArchitectureStudio} from "./ply-architecture-studio.js";
 
 const $=id=>document.getElementById(id);
 const state=createState();
@@ -43,6 +44,7 @@ let loftError=null;
 let stepReferenceMeta=null;
 let engineeringSuite=null;
 let analysisStudio=null;
+let plyArchitectureStudio=null;
 const DEFAULT_STEP_ASSET=(import.meta.env.BASE_URL||"/")+"cad/VELOXIS_R539_EK75_M_R4_POLISHED_VISUAL_FRAMESET.step";
 
 const viewer=new StepViewer($("viewport"),{
@@ -943,6 +945,7 @@ function render(){
   renderPreviewBadge();
   renderDashboardCompanion();
   engineeringSuite?.render();
+  plyArchitectureStudio?.render();
 }
 
 function applyPreset(id){
@@ -1372,6 +1375,11 @@ analysisStudio=initAnalysisStudio({
   getSource:()=>({configuration:baseline.configuration_id,size,cadFile:stepReferenceMeta?.fileName||null,cadSha256:stepReferenceMeta?.geometryFingerprint||null}),
   getSuiteState:()=>engineeringSuite?.getState?.(),
   getCadStatus:()=>state.cad.status
+});
+plyArchitectureStudio=initPlyArchitectureStudio({
+  getSuiteState:()=>engineeringSuite?.getState?.(),
+  getRevision:()=>authorityRevision,
+  getConfigurationId:()=>baseline.configuration_id
 });
 setupDashboardShell();
 seedControls();

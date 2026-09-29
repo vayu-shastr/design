@@ -544,6 +544,6 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   wire();refreshGeometry();
   return {refreshGeometry,render,getState:()=>({
     assembly,interference,toe,plyBook,laminateAnalysis,trace,manufacturing,qc,validation,bom,
-    cfdResult,feaResult,evidenceRegistry,vyndiReceipt,readiness:readiness(),closure:closureState(),lastGeometryFingerprint
+    cfdResult,feaResult,evidenceRegistry,vyndiReceipt,patchAreas:{...patchAreas},materialDensity:{...materialDensity},materialCards:{...materialCards},readiness:readiness(),closure:closureState(),lastGeometryFingerprint
   })};
 }
