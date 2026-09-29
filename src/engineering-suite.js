@@ -3,7 +3,7 @@ import {scanAssemblyInterferences} from "./engines/interference.js";
 import {toeOverlapSweep} from "./engines/toe-overlap.js";
 import {createPlyBook,addPly,updatePly,removePly,summarizePlyBook,plyBookToCsv} from "./engines/ply-book.js";
 import {buildPlyArchitecture} from "./engines/ply-architecture.js";
-import {createTraceGraph,addTraceNode,linkTrace,traceClosure} from "./engines/traceability.js";
+import {createTraceGraph,addTraceNode,linkTrace,traceClosure,setTraceNodeVerification,setTraceLinkVerification} from "./engines/traceability.js";
 import {calculateLaminateMass,frameMassRollup} from "./engines/mass-model.js";
 import {defaultBikeBom,bomRollup,upsertBomItem} from "./engines/bom.js";
 import {geometryRevisionDiff,overlayVectors} from "./engines/revision-diff.js";
@@ -119,8 +119,18 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
     return "geo-"+(h>>>0).toString(16).padStart(8,"0");
   }
+  function invalidateTraceMappings(reason="geometry changed"){
+    for(const node of trace.nodes.filter(n=>["CAD_PATCH","FEA_SET"].includes(n.kind))){
+      trace=setTraceNodeVerification(trace,node.id,{verification:"UNVERIFIED",source:node.source,evidence:reason});
+    }
+    for(const link of trace.links.filter(l=>["APPLIES_TO","MESHED_AS"].includes(l.relation))){
+      trace=setTraceLinkVerification(trace,{from:link.from,to:link.to,relation:link.relation,verification:"UNVERIFIED",evidence:reason});
+    }
+  }
+
   function refreshGeometry(){
     const preview=getPreview();if(!preview)return;
+    const previousGeometryFingerprint=lastGeometryFingerprint;
     const tyre=num("tyreW",35);
     assembly=buildParametricAssembly({preview,config:{
       bb:{shellWidthMm:num("suiteBbWidth",85.5)},
@@ -138,6 +148,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       cleatFromHeelMm:num("suiteCleatHeel",165),shoeWidthMm:num("suiteShoeWidth",100)
     });
     lastGeometryFingerprint=geometryFingerprint();
+    if(previousGeometryFingerprint&&lastGeometryFingerprint!==previousGeometryFingerprint)invalidateTraceMappings("geometry fingerprint changed");
     viewer.updateAssembly(assembly,{
       visible:$("suiteAssemblyVisible")?.checked!==false,
       showServiceEnvelopes:$("suiteServiceVisible")?.checked===true
@@ -368,6 +379,32 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
         for(const p of plyBook.plies)buildTraceForPly(p);
         laminateAnalysis=null;render();
       }catch(err){$("suitePlySummary").textContent="Ply import blocked: "+err.message;}
+    });
+    $("suiteTraceMappingFile")?.addEventListener("change",async e=>{
+      const f=e.target.files?.[0];if(!f)return;
+      try{
+        const payload=JSON.parse(await f.text());
+        if(payload?.schema!=="VYNDI_PATCH_MAPPING_V1")throw new Error("unsupported mapping schema");
+        if(payload.configurationId!==getConfigurationId())throw new Error("mapping configuration mismatch");
+        const currentFingerprint=geometryFingerprint();
+        if(payload.geometryFingerprint!==currentFingerprint)throw new Error("mapping geometry fingerprint does not match current Workbench");
+        if(!String(payload.meshFingerprint||"").trim())throw new Error("meshFingerprint is required");
+        if(!String(payload.evidenceRef||"").trim())throw new Error("evidenceRef is required");
+        if(!Array.isArray(payload.mappings)||!payload.mappings.length)throw new Error("mappings array is required");
+        for(const row of payload.mappings){
+          const patchId=String(row.patchId||"").trim();
+          if(!patchId)throw new Error("mapping patchId is required");
+          const cadId="CAD:"+patchId,feaId="FEA:"+patchId;
+          if(!trace.nodes.some(n=>n.id===cadId)||!trace.nodes.some(n=>n.id===feaId))throw new Error("mapping references unknown patch "+patchId);
+          if(!String(row.cadFaceSet||"").trim()||!String(row.feaSet||"").trim())throw new Error("cadFaceSet and feaSet are required for "+patchId);
+          trace=setTraceNodeVerification(trace,cadId,{verification:"VERIFIED",source:String(row.cadFaceSet),evidence:payload.evidenceRef});
+          trace=setTraceNodeVerification(trace,feaId,{verification:"VERIFIED",source:String(row.feaSet),evidence:payload.evidenceRef+" · mesh "+payload.meshFingerprint});
+          trace=setTraceLinkVerification(trace,{from:patchId,to:cadId,relation:"APPLIES_TO",verification:"VERIFIED",evidence:payload.evidenceRef});
+          trace=setTraceLinkVerification(trace,{from:cadId,to:feaId,relation:"MESHED_AS",verification:"VERIFIED",evidence:payload.evidenceRef});
+        }
+        render();
+      }catch(err){$("suiteTraceSummary").textContent="Trace mapping blocked: "+err.message;}
+      finally{e.target.value="";}
     });
     $("suiteMaterialFile")?.addEventListener("change",async e=>{
       const f=e.target.files?.[0];if(!f)return;
