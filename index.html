@@ -350,6 +350,12 @@
           <label class="file suite-file">Import Ply Book JSON<input id="suitePlyFile" type="file" accept=".json"></label>
           <label class="file suite-file">Load supplier material JSON<input id="suiteMaterialFile" type="file" accept=".json"></label>
           <div id="suiteMaterialQualification" class="suite-box"></div>
+          <div class="panel-subtitle">CLT / ABD governed laminate solve</div>
+          <div class="suite-form-grid">
+            <label>CLT patch <select id="suiteCltPatch"></select></label>
+            <label>CLT side <select id="suiteCltSide"><option value="LEFT">LEFT</option><option value="RIGHT">RIGHT</option></select></label>
+          </div>
+          <div class="tool-note">CLT solves one explicitly governed patch-side laminate only. The solve is blocked until that side has a VERIFIED OML→IML layup order.</div>
           <div class="panel-subtitle">CLT / ABD load vector</div>
           <div class="suite-form-grid">
             <label>Nx (N/mm) <input id="suiteNx" type="number" value="0" step="1"></label>
