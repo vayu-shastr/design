@@ -21,6 +21,7 @@ import {createTorayMaterialImportBundle} from "./integrations/toray-material-ada
 import {EVIDENCE_DOMAINS,createEvidenceRegistry,addEvidence,upsertEvidence,evidenceCoverage} from "./engines/evidence-registry.js";
 import {exportWorkspaceState,importWorkspaceState} from "./engines/workspace-state.js";
 import {assessWorkstreamClosure} from "./engines/workstream-closure.js";
+import {cadReleaseStatus} from "./engines/cad-authority.js";
 import {normalizeVerifiedPatchMapping} from "./engines/patch-mapping.js";
 import {buildLayupInstructions,layupInstructionsToCsv} from "./engines/layup-instructions.js";
 
@@ -328,7 +329,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     const laminatePass=(laminateAnalysis?.status==="PASS"||state.laminate?.status==="SOLVED")&&architectureVerified;
     const feaPass=Boolean(feaResult)||state.fea?.status==="SOLVED";
     return releaseReadiness({
-      cad:state.cad?.status==="SOLVED"?"PASS":state.cad?.status,
+      cad:cadReleaseStatus(state.cad),
       clearance:interference?.status==="PASS"&&toe?.status==="CLEAR"?"PASS":interference?.status,
       material:materialPass?"PASS":"BLOCKED",
       fea:feaPass?"PASS":"BLOCKED",
