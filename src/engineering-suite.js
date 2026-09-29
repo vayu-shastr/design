@@ -426,6 +426,30 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
         laminateAnalysis=null;render();
       }catch(err){$("suitePlySummary").textContent="Ply import blocked: "+err.message;}
     });
+    $("suiteMappingTemplate")?.addEventListener("click",()=>{
+      const cad=getCadMeta?.();
+      if(!cad?.geometryFingerprint){$("suiteTraceSummary").textContent="Mapping template blocked: load the controlled STEP first.";return;}
+      const firstPatch=plyArchitectureState().architecture.patches[0]?.patchId||"REPLACE_PATCH_ID";
+      const payload={
+        schema:"VYNDI_PATCH_MAPPING_V1",
+        configurationId:getConfigurationId(),
+        geometryFingerprint:geometryFingerprint(),
+        cadGeometryFingerprint:cad.geometryFingerprint,
+        meshFingerprint:"REPLACE_WITH_SOLVER_MESH_FINGERPRINT",
+        evidenceRef:"REPLACE_WITH_CONTROLLED_MAPPING_EVIDENCE",
+        stepTopology:viewer.getReferenceTopology?.()||[],
+        mappings:[{
+          patchId:firstPatch,
+          cadFaceSet:"REPLACE_WITH_CAD_FACESET_ID",
+          feaSet:"REPLACE_WITH_FEA_SET_ID",
+          stepTargets:[{meshIndex:0,brepFaceIndices:[0],triangleIndices:[]}],
+          feaElementTargets:[{elementId:"REPLACE_ELEMENT_ID",meshIndex:0,triangleIndices:[0]}],
+          note:"Replace example indices with verified mapping evidence; do not submit placeholders."
+        }]
+      };
+      download("VYNDI_patch_mapping_template.json",JSON.stringify(payload,null,2));
+    });
+
     $("suiteTraceMappingFile")?.addEventListener("change",async e=>{
       const f=e.target.files?.[0];if(!f)return;
       try{
