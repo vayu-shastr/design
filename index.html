@@ -22,8 +22,10 @@
       <div class="motto-sub">ENGINEERED FOR ENDURANCE</div>
     </div>
     <div class="header-right">
-      <button id="openPlyArchitectureStudio" type="button" class="analysis-launch ply-architecture-launch">PLY ARCHITECTURE ↗</button>
-      <button id="openAnalysisStudio" type="button" class="analysis-launch">ANALYSIS STUDIO ↗</button>
+      <div class="header-launchers">
+        <button id="openPlyArchitectureStudio" type="button" class="analysis-launch ply-architecture-launch">PLY ARCHITECTURE ↗</button>
+        <button id="openAnalysisStudio" type="button" class="analysis-launch">ANALYSIS STUDIO ↗</button>
+      </div>
       <div class="authority-selector">
         <span>AUTHORITY VIEW</span>
         <select id="authorityRevision" aria-label="Engineering authority view">
@@ -332,7 +334,8 @@
             <label>Ply thickness <input id="suitePlyThickness" type="number" value=".224" step=".001"></label>
             <label>Quantity <input id="suitePlyQty" type="number" value="1" min="1"></label>
             <label>Side <select id="suitePlySide"><option>BOTH</option><option>LEFT</option><option>RIGHT</option></select></label>
-            <label>Surface <select id="suitePlySurface"><option>OML</option><option>IML</option><option>MID</option></select></label>
+            <label>Layup order (OML→IML) <input id="suitePlyOrder" type="number" min="1" step="1" placeholder="required to verify order"></label>
+            <label>Surface <select id="suitePlySurface"><option>OML</option><option>MID</option><option>IML</option></select></label>
             <label>Clocking <input id="suitePlyClocking" type="number" value="0" step=".5"></label>
             <label>Overlap <input id="suitePlyOverlap" type="number" value="0" step=".5"></label>
             <label>Termination <select id="suitePlyTermination"><option>STAGGERED</option><option>FEATHERED</option><option>FULL</option></select></label>
@@ -349,13 +352,14 @@
           <div id="suiteMaterialQualification" class="suite-box"></div>
           <div class="panel-subtitle">CLT / ABD load vector</div>
           <div class="suite-form-grid">
-            <label>Nx <input id="suiteNx" type="number" value="0" step="1"></label>
-            <label>Ny <input id="suiteNy" type="number" value="0" step="1"></label>
-            <label>Nxy <input id="suiteNxy" type="number" value="0" step="1"></label>
-            <label>Mx <input id="suiteMx" type="number" value="0" step="1"></label>
-            <label>My <input id="suiteMy" type="number" value="0" step="1"></label>
-            <label>Mxy <input id="suiteMxy" type="number" value="0" step="1"></label>
+            <label>Nx (N/mm) <input id="suiteNx" type="number" value="0" step="1"></label>
+            <label>Ny (N/mm) <input id="suiteNy" type="number" value="0" step="1"></label>
+            <label>Nxy (N/mm) <input id="suiteNxy" type="number" value="0" step="1"></label>
+            <label>Mx (N) <input id="suiteMx" type="number" value="0" step="1"></label>
+            <label>My (N) <input id="suiteMy" type="number" value="0" step="1"></label>
+            <label>Mxy (N) <input id="suiteMxy" type="number" value="0" step="1"></label>
           </div>
+          <div class="tool-note">CLT convention: material moduli MPa, ply thickness mm, membrane resultants N/mm, bending/twisting resultants N per unit width.</div>
           <button id="suiteAnalyseLaminate" class="wide-button">Run CLT / failure analysis</button>
           <div id="suiteLaminateAnalysis" class="suite-box">No laminate solve has been run.</div>
           <div id="suitePlySummary" class="suite-box"></div>
