@@ -2,6 +2,7 @@ import {buildParametricAssembly,buildFrameInterferenceEnvelopes} from "./engines
 import {scanAssemblyInterferences} from "./engines/interference.js";
 import {toeOverlapSweep} from "./engines/toe-overlap.js";
 import {createPlyBook,addPly,updatePly,removePly,summarizePlyBook,plyBookToCsv} from "./engines/ply-book.js";
+import {buildPlyArchitecture} from "./engines/ply-architecture.js";
 import {createTraceGraph,addTraceNode,linkTrace,traceClosure} from "./engines/traceability.js";
 import {calculateLaminateMass,frameMassRollup} from "./engines/mass-model.js";
 import {defaultBikeBom,bomRollup,upsertBomItem} from "./engines/bom.js";
@@ -145,6 +146,13 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     render();
   }
 
+  function plyArchitectureState(){
+    const architecture=buildPlyArchitecture(plyBook,{patchAreas,materialDensity});
+    const applicable=architecture.patches.flatMap(p=>["LEFT","RIGHT"].map(side=>({patchId:p.patchId,side,stack:p.stacks?.[side]}))).filter(x=>x.stack?.layers?.length);
+    const verified=applicable.length>0&&applicable.every(x=>x.stack.orderStatus==="VERIFIED_OML_TO_IML");
+    return {architecture,applicable,verified,status:verified?"VERIFIED":"UNVERIFIED"};
+  }
+
   function massState(){
     const mats={};
     const ids=new Set([...(plyBook.plies||[]).map(p=>p.materialId),...Object.keys(materialDensity)]);
@@ -197,10 +205,15 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
 
   function renderPly(){
     if(!$("suitePlyRows"))return;
-    const sum=summarizePlyBook(plyBook),mass=massState();
+    const sum=summarizePlyBook(plyBook),mass=massState(),arch=plyArchitectureState();
+    if($("suiteCltPatch")){
+      const prior=$("suiteCltPatch").value;
+      $("suiteCltPatch").innerHTML=arch.architecture.patches.map(p=>`<option value="${p.patchId}">${p.patchId}</option>`).join("");
+      if(arch.architecture.patches.some(p=>p.patchId===prior))$("suiteCltPatch").value=prior;
+    }
     $("suitePlyRows").innerHTML=(plyBook.plies.length?plyBook.plies.map(p=>`
       <div class="suite-row"><span>${p.id}</span><span>${p.patchId}</span><span>${p.materialId}</span><span>#${p.layupOrder??"?"} · ${p.orientationDeg}° × ${p.quantity}</span><button data-remove-ply="${p.id}">×</button></div>`).join(""):`<div class="suite-empty">No production ply schedule is assumed. Add controlled plies explicitly.</div>`);
-    $("suitePlySummary").innerHTML=`Rows ${sum.totalRows} · ply count ${sum.totalPlyCount} · nominal t ${sum.totalThicknessMm.toFixed(3)} mm · mass ${mass.result.status==="PARTIAL"?"BLOCKED/PARTIAL":mass.roll.totalG.toFixed(1)+" g"}`;
+    $("suitePlySummary").innerHTML=`Rows ${sum.totalRows} · ply count ${sum.totalPlyCount} · nominal t ${sum.totalThicknessMm.toFixed(3)} mm · mass ${mass.result.status==="PARTIAL"?"BLOCKED/PARTIAL":mass.roll.totalG.toFixed(1)+" g"} · layup order <b class="${statusClass(arch.status)}">${arch.status}</b>`;
     if($("suiteLaminateAnalysis")&&laminateAnalysis){
       const A=laminateAnalysis.abd?.A;
       const gov=laminateAnalysis.governing;
@@ -261,7 +274,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
   function readiness(){
     const state=getState(),m=manufacturingGate(manufacturing),q=qcDisposition(qc),v=validationGate(validation),t=traceClosure(trace,{requireVerifiedMappings:true});
     const materialPass=materialQualificationState().usedQualified;
-    const laminatePass=laminateAnalysis?.status==="PASS"||state.laminate?.status==="SOLVED";
+    const architectureVerified=plyArchitectureState().verified;
+    const laminatePass=(laminateAnalysis?.status==="PASS"||state.laminate?.status==="SOLVED")&&architectureVerified;
     const feaPass=Boolean(feaResult)||state.fea?.status==="SOLVED";
     return releaseReadiness({
       cad:state.cad?.status==="SOLVED"?"PASS":state.cad?.status,
@@ -372,17 +386,20 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
     $("suiteAnalyseLaminate")?.addEventListener("click",()=>{
       try{
         if(!plyBook.plies.length)throw new Error("add at least one controlled ply");
-        const plies=[];
-        for(const p of plyBook.plies){
-          const material=materialCards[p.materialId];
-          if(!material)throw new Error("material card not found: "+p.materialId);
-          for(let q=0;q<Number(p.quantity||1);q++)plies.push({thickness:Number(p.thicknessMm),angle:Number(p.orientationDeg),material});
-        }
-        laminateAnalysis=analyseLaminate({
-          plies,
-          loads:{N:[num("suiteNx"),num("suiteNy"),num("suiteNxy")],M:[num("suiteMx"),num("suiteMy"),num("suiteMxy")]},
-          criterion:text("criterion","tsai-wu")
+        const arch=plyArchitectureState().architecture;
+        const patchId=text("suiteCltPatch"),side=text("suiteCltSide","LEFT");
+        const patch=arch.patches.find(p=>p.patchId===patchId);
+        if(!patch)throw new Error("select a controlled CLT patch");
+        const stack=patch.stacks?.[side];
+        if(!stack?.layers?.length)throw new Error(`no plies apply to ${patchId} ${side}`);
+        if(stack.orderStatus!=="VERIFIED_OML_TO_IML")throw new Error(`${patchId} ${side} layup order is ${stack.orderStatus}: ${stack.orderReason}`);
+        const plies=stack.layers.map(layer=>{
+          const material=materialCards[layer.materialId];
+          if(!material)throw new Error("material card not found: "+layer.materialId);
+          return {thickness:Number(layer.thicknessMm),angle:Number(layer.orientationDeg),material,sourcePlyId:layer.sourcePlyId,layupOrder:layer.layupOrder};
         });
+        const loads={N:[num("suiteNx"),num("suiteNy"),num("suiteNxy")],M:[num("suiteMx"),num("suiteMy"),num("suiteMxy")]};
+        laminateAnalysis={...analyseLaminate({plies,loads,criterion:text("criterion","tsai-wu")}),patchId,side,orderStatus:stack.orderStatus,loads};
         render();
       }catch(err){laminateAnalysis=null;$("suiteLaminateAnalysis").textContent="Laminate solve blocked: "+err.message;}
     });
