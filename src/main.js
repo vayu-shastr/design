@@ -3,6 +3,7 @@ import baseline from "../config/ek75-baseline.json";
 import governance from "../config/workbench-governance.json";
 import materials from "../config/materials.json";
 import cadAuthorityManifest from "../config/cad-authority.json";
+import cadDevelopmentReferences from "../config/cad-development-references.json";
 import {assessCadAuthority} from "./engines/cad-authority.js";
 import {createState,invalidateFrom,markSolved} from "./engines/state.js";
 import {derivedGeometry,k75SectionAt} from "./engines/geometry.js";
@@ -533,7 +534,7 @@ function renderManufacturingValidationState(){
 }
 
 function renderState(){
-  $("stateStrip").innerHTML=Object.entries(state).map(([k,v])=>`<span class="state ${v.status.toLowerCase()}">${k.toUpperCase()} · ${v.status}</span>`).join("");
+  $("stateStrip").innerHTML=Object.entries(state).map(([k,v])=>{const dev=k==="cad"&&v.status==="SOLVED"&&v.evidence?.cadAuthority?.releaseEligible===false;return `<span class="state ${dev?"reference":v.status.toLowerCase()}">${k.toUpperCase()} · ${dev?"DEV REF":v.status}</span>`;}).join("");
 }
 
 function renderMetrics(){
@@ -797,6 +798,11 @@ function renderPreviewBadge(){
     b.textContent="DEVELOPMENT ENVELOPE · LOAD STEP";
     b.className="preview-badge";
     if(source)source.textContent="Exact monocoque source: "+DEFAULT_STEP_ASSET.split("/").at(-1);
+  }else if(state.cad.status==="SOLVED"&&state.cad.evidence?.cadAuthority?.releaseEligible===false){
+    const ref=state.cad.evidence?.cadAuthority?.developmentReference;
+    b.textContent="STEP DEV REF · "+(stepReferenceMeta?.size||size);
+    b.className="preview-badge reference";
+    if(source)source.textContent=(stepReferenceMeta?.fileName||"STEP")+" · "+(ref?.id||"recognized development reference")+" · ANALYSIS ONLY / NOT RELEASE AUTHORITY";
   }else if(state.cad.status==="SOLVED"){
     b.textContent="STEP PRIMARY · "+(stepReferenceMeta?.size||size);
     b.className="preview-badge solved";
@@ -1115,7 +1121,9 @@ function registerStepReference(fileName,r,{bundled=false}={}){
     size,
     fileName,
     componentClasses:r.componentClasses||[],
-    liveBaseline:isBaselineVariant()
+    liveBaseline:isBaselineVariant(),
+    geometryFingerprint:r.geometryFingerprint,
+    developmentReferences:cadDevelopmentReferences.references||[]
   });
   if(assessment.canBePrimary){
     viewer.setReferenceMode("PRIMARY");
@@ -1127,6 +1135,21 @@ function registerStepReference(fileName,r,{bundled=false}={}){
       axisConvention:r.axisConvention,
       alignment:r.alignment,
       cadAuthority:assessment,
+      analysisOnly:false,
+      at:new Date().toISOString()
+    });
+  }else if(assessment.canBeAnalysisReference){
+    viewer.setReferenceMode("PRIMARY");
+    markSolved(state,"cad",{
+      file:fileName,
+      size:r.size||size,
+      meshCount:r.meshCount,
+      componentClasses:r.componentClasses,
+      axisConvention:r.axisConvention,
+      alignment:r.alignment,
+      cadAuthority:assessment,
+      analysisOnly:true,
+      geometryAudit:assessment.developmentReference?.geometryAudit||null,
       at:new Date().toISOString()
     });
   }else{

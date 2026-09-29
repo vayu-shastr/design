@@ -1,0 +1,75 @@
+{
+  "schema": "VYNDI_CAD_DEVELOPMENT_REFERENCES_V1",
+  "references": [
+    {
+      "id": "R54-VAEA-M-KAMM-SEATTUBE-SMOOTH",
+      "fileName": "VELOXIS_R54_VAEA_M_KAMM_SEATTUBE_SMOOTH_FINAL(2).step",
+      "aliases": [
+        "VELOXIS_R54_VAEA_M_KAMM_SEATTUBE_SMOOTH_FINAL.step"
+      ],
+      "sha256": "3b34e733fef129c7a6948c286578fc6e5c0108ee63696a28217825397ce8eac7",
+      "size": "M",
+      "sourceFormat": "ISO-10303-21 / AP214",
+      "sourceTool": "Open CASCADE STEP processor 7.9",
+      "sourceTimestamp": "2026-09-24T02:23:52",
+      "fileSizeBytes": 8565398,
+      "status": "DEVELOPMENT_REFERENCE_ONLY",
+      "releaseEligible": false,
+      "geometryAudit": {
+        "solidCount": 475,
+        "shellCount": 477,
+        "faceCount": 2036,
+        "edgeCount": 3159,
+        "vertexCount": 2057,
+        "assemblyBoundingBoxMm": {
+          "x": 1700.27678471202,
+          "y": 424,
+          "z": 974.901810448923
+        },
+        "wheelbaseMm": 1008.27678451202,
+        "chainstayMm": 418,
+        "bbDropMm": 75,
+        "bbShellWidthMm": 85.5,
+        "tyreOuterDiameterMm": 692.0000002,
+        "tyreWidthMm": 35.0000002,
+        "headAngleDeg": 72,
+        "seatAngleDeg": 73.7,
+        "forkOffsetMm": 50.5,
+        "trailMm": 59.323372572544486,
+        "forkAxleToLowerSteeringInterfaceMm": 403.28465381675755,
+        "seatTubeTopInterfaceMm": 520
+      },
+      "comparisonToR539Ek75M": {
+        "exactOrNearMatch": [
+          "wheelbase",
+          "chainstay",
+          "bbDrop",
+          "headAngle",
+          "seatAngle",
+          "forkOffset",
+          "fork A-C study"
+        ],
+        "reviewRequired": [
+          {
+            "item": "seatTubeTopInterface",
+            "developmentReferenceMm": 520,
+            "controlledBaselineMm": 505,
+            "deltaMm": 15,
+            "note": "Treat as a datum/definition discrepancy until the top-interface convention is reconciled; do not declare a geometry nonconformance from this value alone."
+          }
+        ]
+      },
+      "analysisBoundary": {
+        "geometryInspection": "ALLOWED",
+        "topologyInspection": "ALLOWED",
+        "clearanceScreening": "ALLOWED_DEVELOPMENT",
+        "cadPatchMapping": "ALLOWED_IF_BOUND_TO_THIS_SHA",
+        "laminateClt": "REQUIRES_CONTROLLED_PLY_BOOK_AND_MATERIAL_CARD",
+        "fea": "REQUIRES_CONTROLLED_MESH_LOADS_BOUNDARIES_AND_MATERIAL",
+        "cfd": "REQUIRES_CONTROLLED_FLOW_CASE",
+        "physicalValidation": "REQUIRES_TEST_EVIDENCE",
+        "releaseAuthority": "BLOCKED"
+      }
+    }
+  ]
+}

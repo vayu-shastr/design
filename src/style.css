@@ -51,7 +51,7 @@ button{cursor:pointer}
   flex:0 0 auto;padding:4px 6px;border-radius:11px;border:1px solid #395365;
   font:8px ui-monospace,SFMono-Regular,Consolas;color:#8aa5b8;background:#0a151e
 }
-.state.live,.state.solved{border-color:#277b5f;color:#79e2b6}
+.state.live,.state.solved{border-color:#277b5f;color:#79e2b6}\n.state.reference{border-color:#2d6e9d;color:#7fc9ff;background:#0b2130}
 .state.stale{border-color:#826425;color:#ffd471}
 .state.validated{border-color:#2d6e9d;color:#7fc9ff}
 
@@ -169,7 +169,7 @@ summary{cursor:pointer;font-size:9px;color:#83a9c0;text-transform:uppercase;lett
   color:#6bd7ff;font:8px ui-monospace,SFMono-Regular,Consolas
 }
 .preview-badge.stale{border-color:#826425;background:#2b2111;color:#ffd36a}
-.preview-badge.solved{border-color:#277b5f;background:#0e281f;color:#76deb1}
+.preview-badge.solved{border-color:#277b5f;background:#0e281f;color:#76deb1}\n.preview-badge.reference{border-color:#2d6e9d;background:#0b2130;color:#7fc9ff}
 
 .viewport-frame{position:relative;flex:1;min-height:330px;border-bottom:1px solid #284557;background:#071018;overflow:hidden}
 #viewport{width:100%;height:100%;cursor:crosshair}
