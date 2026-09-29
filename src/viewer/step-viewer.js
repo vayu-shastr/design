@@ -651,6 +651,17 @@ export class StepViewer{
     return {applied:applied.length,targets:applied};
   }
 
+  getReferenceTopology(){
+    return this.meshes.map(mesh=>({
+      meshIndex:mesh.userData.meshIndex,
+      name:mesh.userData.name,
+      component:mesh.userData.component,
+      triangleCount:Math.floor((mesh.geometry.index?.count||mesh.geometry.getAttribute("position")?.count||0)/3),
+      brepFaceCount:mesh.userData.brepFaces?.length||0,
+      brepFaces:(mesh.userData.brepFaces||[]).map((face,index)=>({index,first:face.first,last:face.last}))
+    }));
+  }
+
   setReferenceOpacity(value){
     for(const m of this.meshes){
       m.material.opacity=value;
@@ -746,21 +757,25 @@ export class StepViewer{
     this.raycaster.setFromCamera(this.mouse,this.camera);
     const hits=this.raycaster.intersectObjects([...this.frameSurfaceMeshes,...this.loftMeshes,...this.assemblyMeshes,...this.revisionGhostMeshes,...this.toeMeshes,...this.previewMeshes,...this.meshes],false);
     if(!hits.length)return;
-    this.select(hits[0].object);
+    this.select(hits[0].object,hits[0]);
   }
 
-  select(obj){
+  select(obj,hit=null){
     if(this.selected?.material?.emissive)this.selected.material.emissive.setHex(this.selected.userData._oldEmissive||0x000000);
     this.selected=obj;
     if(obj.material?.emissive){
       obj.userData._oldEmissive=obj.material.emissive.getHex();
       obj.material.emissive.setHex(0x16445d);
     }
+    const triangleIndex=Number.isInteger(hit?.faceIndex)?Number(hit.faceIndex):null;
+    const brepFaceIndex=triangleIndex==null?null:(obj.userData.brepFaces||[]).findIndex(face=>triangleIndex>=Number(face.first)&&triangleIndex<=Number(face.last));
     this.onSelect({
       name:obj.userData.name||"unnamed",
       memberGroup:obj.userData.memberGroup??null,
       kind:obj.userData.kind||"mesh",
       meshIndex:obj.userData.meshIndex??null,
+      triangleIndex,
+      brepFaceIndex:brepFaceIndex>=0?brepFaceIndex:null,
       datumKey:obj.userData.datumKey??null
     });
   }
