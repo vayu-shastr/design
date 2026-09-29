@@ -9,7 +9,7 @@ test("verified patch mapping requires real STEP and FEA geometry targets",()=>{
   const payload={
     schema:"VYNDI_PATCH_MAPPING_V1",
     configurationId:"R539-EK75",
-    geometryFingerprint:"abc123",
+    geometryFingerprint:"abc123",cadGeometryFingerprint:"step123",
     meshFingerprint:"mesh123",
     evidenceRef:"MAP-001",
     mappings:[{
@@ -20,17 +20,17 @@ test("verified patch mapping requires real STEP and FEA geometry targets",()=>{
       feaElementTargets:[{elementId:"E1001",meshIndex:0,triangleIndices:[40,41]}]
     }]
   };
-  const out=normalizeVerifiedPatchMapping(payload,{configurationId:"R539-EK75",geometryFingerprint:"abc123"});
+  const out=normalizeVerifiedPatchMapping(payload,{configurationId:"R539-EK75",geometryFingerprint:"abc123",cadGeometryFingerprint:"step123"});
   assert.equal(out.mappings[0].stepTargets[0].brepFaceIndices[0],2);
   assert.equal(out.mappings[0].feaElementTargets[0].elementId,"E1001");
 });
 
 test("patch mapping blocks label-only mappings that cannot highlight geometry",()=>{
   assert.throws(()=>normalizeVerifiedPatchMapping({
-    schema:"VYNDI_PATCH_MAPPING_V1",configurationId:"R539-EK75",geometryFingerprint:"abc123",
+    schema:"VYNDI_PATCH_MAPPING_V1",configurationId:"R539-EK75",geometryFingerprint:"abc123",cadGeometryFingerprint:"step123",
     meshFingerprint:"mesh123",evidenceRef:"MAP-001",
     mappings:[{patchId:"DTHT-P01",cadFaceSet:"DTHT_FACESET",feaSet:"DTHT_SHELL_SET"}]
-  },{configurationId:"R539-EK75",geometryFingerprint:"abc123"}),/stepTargets/i);
+  },{configurationId:"R539-EK75",geometryFingerprint:"abc123",cadGeometryFingerprint:"step123"}),/stepTargets/i);
 });
 
 test("manufacturing layup instructions remain incomplete until production fields are governed",()=>{
