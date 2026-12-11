@@ -34,7 +34,7 @@ export function buildLayupInstructions(architecture,book){
           dropDistanceMm:src.dropDistanceMm??null,staggerPositionMm:src.staggerPositionMm??null,
           featherLengthMm:src.featherLengthMm??null,debulkAfter:Boolean(src.debulkAfter)
         };
-        row.missing=stack.orderStatus==="VERIFIED_OML_TO_IML"?missingFor(row):["verifiedLayupOrder"];
+        row.missing=[...missingFor(row),...(stack.orderStatus==="VERIFIED_OML_TO_IML"?[]:["verifiedLayupOrder"])];
         row.status=row.missing.length?"INCOMPLETE":"READY_FOR_WORK_INSTRUCTION_REVIEW";
         rows.push(row);
       }

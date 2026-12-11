@@ -1,3 +1,4 @@
+import {initDesignThread} from './engineering-thread-publisher.mjs';
 import {renderPatchRequirements} from "./engineering-integration.mjs";
 import "./style.css";
 import baseline from "../config/ek75-baseline.json";
@@ -1417,6 +1418,7 @@ plyArchitectureStudio=initPlyArchitectureStudio({
   getRevision:()=>authorityRevision,
   getConfigurationId:()=>baseline.configuration_id
 });
+initDesignThread(()=>({...engineeringSuite.getState(),configurationId:baseline.configuration_id,revision:authorityRevision,size,cadSha256:state.cad.status==='SOLVED'?stepReferenceMeta?.geometryFingerprint||null:null}));
 setupDashboardShell();
 seedControls();
 updateVisualPreview();

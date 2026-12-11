@@ -299,9 +299,9 @@
           <button id="openAnalysisStudio" type="button">Failure & Hotspots</button>
           <button id="compositesTraceBtn" type="button">Traceability</button>
           <button id="compositesLayupBtn" type="button">Layup / Mfg</button>
-          <button id="openHistoricalEngineering" type="button">Historical calculators & ply books</button>
+          <button id="openHistoricalEngineering" type="button">Historical calculators & ply books</button><button id="engineeringThreadPublish" type="button">Publish development snapshot (this tab)</button><button id="engineeringThreadDownload" type="button" disabled>Download twin snapshot JSON</button>
         </div>
-        <div class="tool-note">Sequence: architecture → governed ply rows → qualified material card → CLT/ABD → solver ply stresses → failure screening → verified CAD/FEA mapping → manufacturing evidence.</div>
+        <label><input id="engineeringThreadScope" type="checkbox"> I confirm the current ply-book revision and selected size belong to this geometry development configuration.</label><p id="engineeringThreadStatus" role="status">Publish then download the JSON. Standalone local DesignStudio must transfer the file into V8; browser origins are isolated. No release authority.</p><div class="tool-note">Sequence: architecture → governed ply rows → qualified material card → CLT/ABD → solver ply stresses → failure screening → verified CAD/FEA mapping → manufacturing evidence.</div>
       </section>
 
       <section id="authorityContextPanel" class="panel authority-context-panel" data-analysis-view="structure laminate clearance validation">

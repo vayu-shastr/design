@@ -1,3 +1,4 @@
+import {validateSourcePlyBook} from './engineering-thread.mjs';
 import {renderPatchRequirements} from "./engineering-integration.mjs";
 import {buildParametricAssembly,buildFrameInterferenceEnvelopes} from "./engines/assembly.js";
 import {scanAssemblyInterferences} from "./engines/interference.js";
@@ -38,7 +39,7 @@ function statusClass(v){const s=String(v||"").toUpperCase();return s.includes("P
 
 export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRevision,getConfigurationId,getCadMeta=()=>null,onValidatedFeaResult=()=>{},onHighlightMapping=()=>{}}){
   let assembly=null,interference=null,toe=null;
-  let plyBook=createPlyBook({configurationId:getConfigurationId(),revision:"Rev-1",plies:[]});
+  let plyBook=createPlyBook({configurationId:getConfigurationId(),revision:getRevision(),plies:[]});
   let trace=createTraceGraph();
   let manufacturing=createManufacturingPlan({configurationId:getConfigurationId(),revision:getRevision()});
   let qc=qcRegister([]);
@@ -408,6 +409,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
           featherLengthMm:text("suiteFeatherLength").trim()===""?null:num("suiteFeatherLength"),
           debulkAfter:Boolean($("suiteDebulkAfter")?.checked)
         };
+        if(!plyBook.plies.length)plyBook=createPlyBook({configurationId:getConfigurationId(),revision:getRevision(),plies:[]});
+        validateSourcePlyBook({configurationId:getConfigurationId(),revision:getRevision(),allowDistinctRevision:true,plyBook:{...plyBook,plies:[...plyBook.plies.filter(x=>x.id!==p.id),p]}});
         plyBook=plyBook.plies.some(x=>x.id===p.id)?updatePly(plyBook,p.id,p):addPly(plyBook,p);
         patchAreas[p.patchId]=num("suitePatchArea");
         materialDensity[p.materialId]=num("suiteMaterialDensity");
@@ -422,7 +425,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       try{
         const payload=JSON.parse(await f.text()),book=payload.plyBook||payload;
         if(book.schema!=="VYNDI_PLY_BOOK_V1"||!Array.isArray(book.plies))throw new Error("unsupported Ply Book JSON");
-        plyBook=createPlyBook({configurationId:book.configurationId||getConfigurationId(),revision:book.revision||"Rev-1",plies:book.plies});
+        validateSourcePlyBook({configurationId:getConfigurationId(),revision:getRevision(),allowDistinctRevision:true,plyBook:book});
+        plyBook=createPlyBook({configurationId:book.configurationId,revision:book.revision,plies:book.plies});
         Object.assign(patchAreas,payload.patchAreas||{});
         Object.assign(materialDensity,payload.materialDensity||{});
         trace=createTraceGraph();
