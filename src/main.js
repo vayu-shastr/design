@@ -1,3 +1,5 @@
+import {initDesignThread} from './engineering-thread-publisher.mjs';
+import {renderPatchRequirements} from "./engineering-integration.mjs";
 import "./style.css";
 import baseline from "../config/ek75-baseline.json";
 import governance from "../config/workbench-governance.json";
@@ -914,25 +916,7 @@ function renderDashboardCompanion(){
     }
   }
 
-  const req=document.getElementById("plyRequirementRows");
-  if(req){
-    const suite=engineeringSuite?.getState?.();
-    const analysis=suite?.laminateAnalysis;
-    const regions=[
-      "Head Tube (Upper)","Head Tube (Lower)","Down Tube","Top Tube","Seat Tube",
-      "BB Junction","Chainstays","Seatstays","Dropout Area","Fork (Crown)","Fork (Blades)"
-    ];
-    const basePly=suite?.plyBook?.plies?.length?String(suite.plyBook.plies.length)+" explicit plies":"—";
-    req.innerHTML=regions.map(region=>{
-      const analysisLabel=analysis?.governing&&region==="Down Tube"
-        ?`FI ${Number(analysis.governing.failure?.FI).toFixed(3)}`
-        :"—";
-      const status=analysis?.governing&&region==="Down Tube"
-        ?(analysis.status==="PASS"?"BASE / REVIEW":"REINFORCE / REVIEW")
-        :"UNSOLVED";
-      return `<div class="ply-grid"><span>${region}</span><span>${basePly}</span><span>${analysisLabel}</span><span class="ply-status ${status==="UNSOLVED"?"pending":analysis?.status==="PASS"?"base":"reinforce"}">${status}</span></div>`;
-    }).join("");
-  }
+  renderPatchRequirements(document.getElementById("plyRequirementRows"),engineeringSuite?.getState?.());
 
   syncQuickChoices();
 }
@@ -1434,6 +1418,7 @@ plyArchitectureStudio=initPlyArchitectureStudio({
   getRevision:()=>authorityRevision,
   getConfigurationId:()=>baseline.configuration_id
 });
+initDesignThread(()=>({...engineeringSuite.getState(),configurationId:baseline.configuration_id,revision:authorityRevision,size,cadSha256:state.cad.status==='SOLVED'?stepReferenceMeta?.geometryFingerprint||null:null}));
 setupDashboardShell();
 seedControls();
 updateVisualPreview();

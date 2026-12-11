@@ -1,3 +1,5 @@
+import {validateSourcePlyBook} from './engineering-thread.mjs';
+import {renderPatchRequirements} from "./engineering-integration.mjs";
 import {buildParametricAssembly,buildFrameInterferenceEnvelopes} from "./engines/assembly.js";
 import {scanAssemblyInterferences} from "./engines/interference.js";
 import {toeOverlapSweep} from "./engines/toe-overlap.js";
@@ -37,7 +39,7 @@ function statusClass(v){const s=String(v||"").toUpperCase();return s.includes("P
 
 export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRevision,getConfigurationId,getCadMeta=()=>null,onValidatedFeaResult=()=>{},onHighlightMapping=()=>{}}){
   let assembly=null,interference=null,toe=null;
-  let plyBook=createPlyBook({configurationId:getConfigurationId(),revision:"Rev-1",plies:[]});
+  let plyBook=createPlyBook({configurationId:getConfigurationId(),revision:getRevision(),plies:[]});
   let trace=createTraceGraph();
   let manufacturing=createManufacturingPlan({configurationId:getConfigurationId(),revision:getRevision()});
   let qc=qcRegister([]);
@@ -240,6 +242,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
 
   function renderPly(){
     if(!$("suitePlyRows"))return;
+    renderPatchRequirements($("plyRequirementRows"),{plyBook,laminateAnalysis});
+    if(!laminateAnalysis&&$("suiteLaminateAnalysis"))$("suiteLaminateAnalysis").textContent="UNSOLVED — run the selected patch-side laminate analysis.";
     const sum=summarizePlyBook(plyBook),mass=massState(),arch=plyArchitectureState();
     if($("suiteCltPatch")){
       const prior=$("suiteCltPatch").value;
@@ -405,6 +409,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
           featherLengthMm:text("suiteFeatherLength").trim()===""?null:num("suiteFeatherLength"),
           debulkAfter:Boolean($("suiteDebulkAfter")?.checked)
         };
+        if(!plyBook.plies.length)plyBook=createPlyBook({configurationId:getConfigurationId(),revision:getRevision(),plies:[]});
+        validateSourcePlyBook({configurationId:getConfigurationId(),revision:getRevision(),allowDistinctRevision:true,plyBook:{...plyBook,plies:[...plyBook.plies.filter(x=>x.id!==p.id),p]}});
         plyBook=plyBook.plies.some(x=>x.id===p.id)?updatePly(plyBook,p.id,p):addPly(plyBook,p);
         patchAreas[p.patchId]=num("suitePatchArea");
         materialDensity[p.materialId]=num("suiteMaterialDensity");
@@ -419,7 +425,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
       try{
         const payload=JSON.parse(await f.text()),book=payload.plyBook||payload;
         if(book.schema!=="VYNDI_PLY_BOOK_V1"||!Array.isArray(book.plies))throw new Error("unsupported Ply Book JSON");
-        plyBook=createPlyBook({configurationId:book.configurationId||getConfigurationId(),revision:book.revision||"Rev-1",plies:book.plies});
+        validateSourcePlyBook({configurationId:getConfigurationId(),revision:getRevision(),allowDistinctRevision:true,plyBook:book});
+        plyBook=createPlyBook({configurationId:book.configurationId,revision:book.revision,plies:book.plies});
         Object.assign(patchAreas,payload.patchAreas||{});
         Object.assign(materialDensity,payload.materialDensity||{});
         trace=createTraceGraph();
@@ -479,11 +486,12 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
           :payload;
         const cards=normalizedPayload.cards||normalizedPayload.materials||normalizedPayload;
         if(!cards||typeof cards!=="object"||Array.isArray(cards))throw new Error("material JSON must contain a cards object");
-        materialCards={...materialCards,...cards};
+        materialCards={...materialCards,...cards};laminateAnalysis=null;render();
         $("suiteMaterialOptions").innerHTML=Object.entries(materialCards).map(([id,card])=>`<option value="${id}">${card.label||id}</option>`).join("");
         $("suiteLaminateAnalysis").textContent=`Loaded ${Object.keys(cards).length} supplier material card(s). No values were silently substituted.`;
       }catch(err){$("suiteLaminateAnalysis").textContent="Material load blocked: "+err.message;}
     });
+    ["suiteCltPatch","suiteCltSide","criterion","suiteNx","suiteNy","suiteNxy","suiteMx","suiteMy","suiteMxy"].forEach(id=>$(id)?.addEventListener(["suiteCltPatch","suiteCltSide","criterion"].includes(id)?"change":"input",()=>{laminateAnalysis=null;render();}));
     $("suiteAnalyseLaminate")?.addEventListener("click",()=>{
       try{
         if(!plyBook.plies.length)throw new Error("add at least one controlled ply");
@@ -502,7 +510,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
         const loads={N:[num("suiteNx"),num("suiteNy"),num("suiteNxy")],M:[num("suiteMx"),num("suiteMy"),num("suiteMxy")]};
         laminateAnalysis={...analyseLaminate({plies,loads,criterion:text("criterion","tsai-wu")}),patchId,side,orderStatus:stack.orderStatus,loads};
         render();
-      }catch(err){laminateAnalysis=null;$("suiteLaminateAnalysis").textContent="Laminate solve blocked: "+err.message;}
+      }catch(err){laminateAnalysis=null;render();$("suiteLaminateAnalysis").textContent="Laminate solve blocked: "+err.message;}
     });
 
     $("suiteExportLayupCsv")?.addEventListener("click",()=>{

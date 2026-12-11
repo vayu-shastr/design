@@ -1,0 +1,38 @@
+name: VAEA source parity qualification
+on:
+  pull_request:
+    paths:
+      - 'src/engineering-integration.mjs'
+      - 'src/engineering-suite.js'
+      - 'src/main.js'
+      - 'src/viewer/step-viewer.js'
+      - 'index.html'
+      - 'tests/vaea-vaos-parity.test.mjs'
+      - '.github/workflows/vaea-source-parity.yml'
+permissions:
+  contents: read
+jobs:
+  source-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Source syntax
+        run: |
+          node --check src/engineering-integration.mjs
+          node --check src/engineering-suite.js
+          node --check src/main.js
+          node --check src/viewer/step-viewer.js
+      - name: Dependency-free engineering parity tests
+        run: node --test tests/vaea-vaos-parity.test.mjs
+      - name: Install existing workbench dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run full DesignStudio validation
+        run: npm run validate
+      - name: Verify embedded VAOS build
+        run: npm run build -- --base=/vaea-workbench/
