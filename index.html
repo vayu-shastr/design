@@ -299,6 +299,7 @@
           <button id="openAnalysisStudio" type="button">Failure & Hotspots</button>
           <button id="compositesTraceBtn" type="button">Traceability</button>
           <button id="compositesLayupBtn" type="button">Layup / Mfg</button>
+          <button id="openHistoricalEngineering" type="button">Historical calculators & ply books</button>
         </div>
         <div class="tool-note">Sequence: architecture → governed ply rows → qualified material card → CLT/ABD → solver ply stresses → failure screening → verified CAD/FEA mapping → manufacturing evidence.</div>
       </section>
@@ -526,8 +527,8 @@
       </section>
 
       <section id="plyRequirementPanel" class="panel ply-requirement-panel" data-analysis-view="structure laminate">
-        <div class="panel-head"><h3>Tube-wise Ply Requirement</h3><span class="panel-kicker">current analysis</span></div>
-        <div class="ply-grid ply-grid-head"><span>Region</span><span>Base Ply</span><span>Analysis</span><span>Status</span></div>
+        <div class="panel-head"><h3>Patch-side Ply Calculator</h3><span class="panel-kicker">recorded laminate · screening only</span></div>
+        <div class="ply-grid ply-grid-head"><span>Patch / Side</span><span>Recorded stack</span><span>Analysis</span><span>Status</span></div>
         <div id="plyRequirementRows" class="ply-table"></div>
       </section>
 
@@ -587,9 +588,48 @@
         <label>Token for developer server only (optional on desktop) <input id="bridgeToken" type="password" autocomplete="off"></label>
         <div class="studio-actions"><button id="bridgeHealth">Health</button><button id="bridgeRun">Regenerate current variant</button></div>
         <pre id="bridgeOut"></pre>
+        <div class="panel-subtitle">FreeCAD · VAOS Companion</div>
+        <p class="tool-note">Inspect the STEP selected in the viewport using your paired local Companion. This validates geometry and STEP round-trip only; it does not regenerate native CAD or authorize release.</p>
+        <label>Companion pairing token (optional if already paired)<input id="freecadPairingToken" type="password" autocomplete="off"></label>
+        <div class="studio-actions"><button id="freecadHealth" type="button">FreeCAD health</button><button id="freecadInspectStep" type="button" disabled>Inspect selected STEP</button></div>
+        <pre id="freecadInspectionStatus" role="status" aria-live="polite">Select a STEP file. Inspection runs locally only on request.</pre>
+        <details id="freecadComponentStudio">
+          <summary>Component swapping · development assembly</summary>
+          <p class="tool-note">Select independently exported STEP solids already placed in the same assembly datum. Replacing a slot changes the candidate component; no inferred positioning, mating or production clearance is asserted. Total input limit 10 MB.</p>
+          <div class="suite-form-grid">
+            <label>Frame (required)<input type="file" accept=".step,.stp" data-freecad-component="frame"></label>
+            <label>Fork (required)<input type="file" accept=".step,.stp" data-freecad-component="fork"></label>
+            <label>Seatpost (required)<input type="file" accept=".step,.stp" data-freecad-component="seatpost"></label>
+            <label>Front wheel<input type="file" accept=".step,.stp" data-freecad-component="front_wheel"></label>
+            <label>Rear wheel<input type="file" accept=".step,.stp" data-freecad-component="rear_wheel"></label>
+            <label>Stem<input type="file" accept=".step,.stp" data-freecad-component="stem"></label>
+            <label>Handlebar<input type="file" accept=".step,.stp" data-freecad-component="handlebar"></label>
+            <label>Crankset<input type="file" accept=".step,.stp" data-freecad-component="crankset"></label>
+            <label>Saddle<input type="file" accept=".step,.stp" data-freecad-component="saddle"></label>
+            <label>Front brake<input type="file" accept=".step,.stp" data-freecad-component="front_brake"></label>
+            <label>Rear brake<input type="file" accept=".step,.stp" data-freecad-component="rear_brake"></label>
+            <label>Bottom bracket<input type="file" accept=".step,.stp" data-freecad-component="bottom_bracket"></label>
+          </div>
+          <label class="check-label"><span>All selected files use the same verified assembly datum (user confirmation)</span><input id="freecadCommonDatum" type="checkbox"></label>
+          <div class="studio-actions"><button id="freecadAssembleVariant" type="button" disabled>Build candidate assembly</button><button id="freecadLoadCandidate" type="button" disabled>Load candidate in viewer</button><button id="freecadDownloadCandidate" type="button" disabled>Download STEP</button><button id="freecadDownloadEvidence" type="button" disabled>Export evidence JSON</button></div>
+          <pre id="freecadAssemblyStatus" role="status" aria-live="polite">Select frame, fork and seatpost STEP files, then confirm their common datum.</pre>
+        </details>
       </section>
     </aside>
   </main>
+  <section id="historicalEngineeringRoom" class="ply-architecture-room" hidden aria-label="Historical engineering reference">
+    <header class="room-header"><div><strong>Historical Engineering Archive</strong><small>Revision-bound reference only · not current design authority</small></div><button id="closeHistoricalEngineering" type="button">✕ CLOSE</button></header>
+    <div style="padding:12px;overflow:auto;flex:1">
+      <p class="governance-warning">Load the original local Rev 5.2 calculator and recovered historical ply archive. Old material/geometry assumptions are not applied to active CAD, CLT, BOM or production gates.</p>
+      <label class="file">Load original Rev 5.2 calculator HTML<input id="historicalCalculatorFile" type="file" accept=".html,.htm"></label>
+      <pre id="historicalCalculatorStatus" role="status">No historical calculator loaded.</pre>
+      <iframe id="historicalCalculatorFrame" title="Isolated historical Rev 5.2 engineering calculator" sandbox="allow-scripts" hidden style="width:100%;height:80vh;border:1px solid #31566e;background:white"></iframe>
+      <label class="file">Load historical ply reference JSON<input id="historicalPlyFile" type="file" accept=".json"></label>
+      <pre id="historicalPlyStatus" role="status">No historical reference loaded.</pre>
+      <label>Source document<select id="historicalDocumentSelect"></select></label>
+      <pre id="historicalDocumentText" style="font-size:13px;line-height:1.5;max-height:55vh;overflow:auto"></pre>
+    </div>
+  </section>
   <section id="plyArchitectureStudio" class="ply-architecture-room" hidden aria-label="VYNDI Ply Architecture Studio">
     <header class="room-header">
       <div><strong>VĀYÚ · VYNDI Ply Architecture Studio</strong><small>Controlled Ply Book → patch architecture → OML/IML stack → revision comparison</small></div>
