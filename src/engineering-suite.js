@@ -1,3 +1,4 @@
+import {renderPatchRequirements} from "./engineering-integration.mjs";
 import {buildParametricAssembly,buildFrameInterferenceEnvelopes} from "./engines/assembly.js";
 import {scanAssemblyInterferences} from "./engines/interference.js";
 import {toeOverlapSweep} from "./engines/toe-overlap.js";
@@ -240,6 +241,8 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
 
   function renderPly(){
     if(!$("suitePlyRows"))return;
+    renderPatchRequirements($("plyRequirementRows"),{plyBook,laminateAnalysis});
+    if(!laminateAnalysis&&$("suiteLaminateAnalysis"))$("suiteLaminateAnalysis").textContent="UNSOLVED — run the selected patch-side laminate analysis.";
     const sum=summarizePlyBook(plyBook),mass=massState(),arch=plyArchitectureState();
     if($("suiteCltPatch")){
       const prior=$("suiteCltPatch").value;
@@ -479,11 +482,12 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
           :payload;
         const cards=normalizedPayload.cards||normalizedPayload.materials||normalizedPayload;
         if(!cards||typeof cards!=="object"||Array.isArray(cards))throw new Error("material JSON must contain a cards object");
-        materialCards={...materialCards,...cards};
+        materialCards={...materialCards,...cards};laminateAnalysis=null;render();
         $("suiteMaterialOptions").innerHTML=Object.entries(materialCards).map(([id,card])=>`<option value="${id}">${card.label||id}</option>`).join("");
         $("suiteLaminateAnalysis").textContent=`Loaded ${Object.keys(cards).length} supplier material card(s). No values were silently substituted.`;
       }catch(err){$("suiteLaminateAnalysis").textContent="Material load blocked: "+err.message;}
     });
+    ["suiteCltPatch","suiteCltSide","criterion","suiteNx","suiteNy","suiteNxy","suiteMx","suiteMy","suiteMxy"].forEach(id=>$(id)?.addEventListener(["suiteCltPatch","suiteCltSide","criterion"].includes(id)?"change":"input",()=>{laminateAnalysis=null;render();}));
     $("suiteAnalyseLaminate")?.addEventListener("click",()=>{
       try{
         if(!plyBook.plies.length)throw new Error("add at least one controlled ply");
@@ -502,7 +506,7 @@ export function initEngineeringSuite({viewer,getPreview,getInputs,getState,getRe
         const loads={N:[num("suiteNx"),num("suiteNy"),num("suiteNxy")],M:[num("suiteMx"),num("suiteMy"),num("suiteMxy")]};
         laminateAnalysis={...analyseLaminate({plies,loads,criterion:text("criterion","tsai-wu")}),patchId,side,orderStatus:stack.orderStatus,loads};
         render();
-      }catch(err){laminateAnalysis=null;$("suiteLaminateAnalysis").textContent="Laminate solve blocked: "+err.message;}
+      }catch(err){laminateAnalysis=null;render();$("suiteLaminateAnalysis").textContent="Laminate solve blocked: "+err.message;}
     });
 
     $("suiteExportLayupCsv")?.addEventListener("click",()=>{
