@@ -459,7 +459,7 @@ export class StepViewer{
   }
 
   async initOcct(){
-    if(!this.occt)this.occt=await occtimportjs({locateFile:p=>p.endsWith(".wasm")?"/vendor/occt-import-js.wasm":p});
+    if(!this.occt)this.occt=await occtimportjs({locateFile:p=>p.endsWith(".wasm")?(import.meta.env?.BASE_URL||"/")+"vendor/occt-import-js.wasm":p});
     return this.occt;
   }
 
