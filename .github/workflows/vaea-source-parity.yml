@@ -14,7 +14,7 @@ permissions:
 jobs:
   source-parity:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,3 +30,9 @@ jobs:
           node --check src/viewer/step-viewer.js
       - name: Dependency-free engineering parity tests
         run: node --test tests/vaea-vaos-parity.test.mjs
+      - name: Install existing workbench dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run full DesignStudio validation
+        run: npm run validate
+      - name: Verify embedded VAOS build
+        run: npm run build -- --base=/vaea-workbench/
